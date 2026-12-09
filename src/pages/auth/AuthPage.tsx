@@ -57,7 +57,13 @@ export default function AuthPage() {
       }
       navigate("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed.");
+      const message = err instanceof Error ? err.message : "Authentication failed.";
+      if (/verification|required|verify/i.test(message)) {
+        setNeedsVerification(true);
+        setError("Email verification is required. Enter the code below or request another one.");
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -95,7 +101,7 @@ export default function AuthPage() {
         {notice && <p className="auth-notice" role="status">{notice}</p>}
         <button disabled={busy}>{busy ? "AUTHENTICATING…" : verify ? "VERIFY ACCESS" : signup ? "CREATE CREDENTIALS" : "INITIALISE SESSION"}<span>↗</span></button>
       </form>
-      {verify ? <button className="auth-link-button" onClick={resend}>RESEND VERIFICATION CODE</button> : <p className="auth-switch">{signup ? "Already authorised?" : "New operator?"} <Link to={signup ? "/auth/sign-in" : "/auth/sign-up"}>{signup ? "Sign in" : "Create credentials"}</Link></p>}
+      {verify ? <button className="auth-link-button" onClick={resend}>RESEND VERIFICATION CODE</button> : <p className="auth-switch">{signup ? "Already authorised?" : "New operator?"} <Link to={signup ? "/auth/sign-in" : "/auth/sign-up"}>{signup ? "Sign in" : "Create credentials"}</Link>{!signup && <> · <Link to={`/auth/verify-email?email=${encodeURIComponent(email)}`}>Enter verification code</Link></>}</p>}
       <footer><ShieldCheck size={13} /> ENCRYPTED CONNECTION <span>•</span> CREDENTIALS VERIFIED BY NEON AUTH</footer>
     </section>
     <aside className="auth-side">SYSTEM STATUS <b>ONLINE</b><br />AUTHENTICATION NODE <b>NE-07</b><br />ACCESS LEVEL <b>OPERATOR</b></aside>
