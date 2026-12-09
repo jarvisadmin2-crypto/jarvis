@@ -72,9 +72,9 @@ export default function AuthPage() {
   async function resend() {
     try {
       setError("");
-      const result = await authClient.sendVerificationEmail({ email, callbackURL: `/auth/verify-email?email=${encodeURIComponent(email)}` });
+      const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "email-verification" });
       if (result.error) throw new Error(result.error.message);
-      setNotice("Verification code sent. Check your inbox and spam folder.");
+      setNotice("Verification code request accepted. Check your inbox and spam folder.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to resend code.");
     }
