@@ -16,7 +16,8 @@ export default function AuthPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const verify = path === "verify-email";
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const verify = path === "verify-email" || needsVerification;
   const signup = path === "sign-up";
 
   useEffect(() => setEmail(search.get("email") ?? ""), [search]);
@@ -47,7 +48,8 @@ export default function AuthPage() {
         const result = await authClient.signIn.email({ email, password });
         if (result.error) {
           if (/verification|required|verify/i.test(result.error.message)) {
-            navigate(`/auth/verify-email?email=${encodeURIComponent(email)}`);
+            setNeedsVerification(true);
+            setError("Email verification is required. Enter the code from your email below.");
             return;
           }
           throw new Error(result.error.message);
