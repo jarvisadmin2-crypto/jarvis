@@ -48,30 +48,39 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       sphere(.11, dark, -.27, -.2, .03, .8, 1.4, .8);
       sphere(.11, dark, .27, -.2, .03, .8, 1.4, .8);
     } else {
+      const outer = new THREE.Mesh(new THREE.TorusGeometry(.94, .045, 12, 96), plate);
+      group.add(outer);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(.82, .018, 8, 96), new THREE.MeshBasicMaterial({ color: "#4beaff" }));
+      group.add(inner);
       const triangle = (radius: number, tube: number, material: THREE.Material, z: number) => {
-        const points = [new THREE.Vector3(0, radius, z), new THREE.Vector3(-radius * .88, -radius * .56, z), new THREE.Vector3(radius * .88, -radius * .56, z)];
+        const points = [new THREE.Vector3(-radius, radius * .62, z), new THREE.Vector3(radius, radius * .62, z), new THREE.Vector3(0, -radius, z)];
         const path = new THREE.CatmullRomCurve3(points, true, "centripetal", 0);
-        const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, 3, tube, 12, true), material);
-        group.add(mesh);
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(path, 3, tube, 12, true), material));
       };
-      triangle(.92, .075, plate, 0);
-      triangle(.73, .025, new THREE.MeshBasicMaterial({ color: "#51eaff" }), .025);
-      const core = new THREE.Mesh(new THREE.ConeGeometry(.25, .36, 3), new THREE.MeshBasicMaterial({ color: "#a5f8ff", wireframe: true }));
-      core.rotation.z = Math.PI;
-      core.position.z = .04;
-      group.add(core);
-      sphere(.12, new THREE.MeshBasicMaterial({ color: "#c9ffff" }), 0, -.02, .12, 1, 1, .4);
+      triangle(.57, .045, plate, .02);
+      triangle(.49, .012, new THREE.MeshBasicMaterial({ color: "#6cf2ff" }), .04);
+      const coreShape = new THREE.Shape();
+      coreShape.moveTo(-.2, .16); coreShape.lineTo(.2, .16); coreShape.lineTo(0, -.2); coreShape.closePath();
+      const core = new THREE.Mesh(new THREE.ShapeGeometry(coreShape), new THREE.MeshBasicMaterial({ color: "#8df6ff", side: THREE.DoubleSide }));
+      core.position.z = .11; group.add(core);
+      const glow = new THREE.Mesh(new THREE.ShapeGeometry(coreShape), new THREE.MeshBasicMaterial({ color: "#28dff6", transparent: true, opacity: .28, side: THREE.DoubleSide }));
+      glow.scale.set(1.35, 1.35, 1); glow.position.z = .09; group.add(glow);
+      const lightShape = new THREE.Shape();
+      lightShape.moveTo(0, .13); lightShape.lineTo(-.12, -.09); lightShape.lineTo(.12, -.09); lightShape.closePath();
       for (let i = 0; i < 3; i++) {
         const angle = -Math.PI / 2 + i * Math.PI * 2 / 3;
-        const node = sphere(.075, i === 0 ? plate : dark, Math.cos(angle) * .66, Math.sin(angle) * .66, .02, 1, 1, .65);
-        node.material = i === 0 ? plate : dark;
+        const panel = new THREE.Mesh(new THREE.ShapeGeometry(lightShape), new THREE.MeshBasicMaterial({ color: "#63eaff", side: THREE.DoubleSide }));
+        panel.position.set(Math.cos(angle) * .72, Math.sin(angle) * .72, .03);
+        panel.rotation.z = angle + Math.PI / 2;
+        group.add(panel);
+        const bezel = new THREE.Mesh(new THREE.TorusGeometry(.19, .018, 5, 3), dark);
+        bezel.position.copy(panel.position); bezel.rotation.z = panel.rotation.z; group.add(bezel);
       }
       for (let i = 0; i < 3; i++) {
         const angle = -Math.PI / 2 + i * Math.PI * 2 / 3;
-        const brace = new THREE.Mesh(new THREE.BoxGeometry(.065, .28, .08), dark);
-        brace.position.set(Math.cos(angle) * .47, Math.sin(angle) * .47, -.04);
-        brace.rotation.z = angle + Math.PI / 2;
-        group.add(brace);
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(.045, .43, .08), dark);
+        brace.position.set(Math.cos(angle) * .54, Math.sin(angle) * .54, -.04);
+        brace.rotation.z = angle + Math.PI / 2; group.add(brace);
       }
     }
 
