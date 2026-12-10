@@ -45,69 +45,77 @@ const DEFAULT_STATE: BuildState = {
   bulkJitter: 1,
 };
 
-// Procedural panel-line / scratch textures so surfaces read as painted metal, not plastic
+// Procedural panel-line / rivet / scratch textures so surfaces read as painted metal
 function makePanelTextures() {
-  const S = 512;
+  const S = 1024;
   const rc = document.createElement("canvas");
   rc.width = rc.height = S;
   const bc = document.createElement("canvas");
   bc.width = bc.height = S;
   const r = rc.getContext("2d")!;
   const b = bc.getContext("2d")!;
-  r.fillStyle = "#5f5f5f";
+  r.fillStyle = "#6a6a6a";
   r.fillRect(0, 0, S, S);
-  b.fillStyle = "#7f7f7f";
+  b.fillStyle = "#808080";
   b.fillRect(0, 0, S, S);
   // Panel rectangles with rivets
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 26; i++) {
     const x = Math.random() * S;
     const y = Math.random() * S;
-    const w = 60 + Math.random() * 180;
-    const h = 40 + Math.random() * 140;
-    r.strokeStyle = "rgba(190,190,190,0.55)";
-    r.lineWidth = 2;
+    const w = 90 + Math.random() * 260;
+    const h = 60 + Math.random() * 200;
+    r.strokeStyle = "rgba(200,200,200,0.5)";
+    r.lineWidth = 3;
     r.strokeRect(x, y, w, h);
-    b.strokeStyle = "rgba(40,40,40,0.7)";
-    b.lineWidth = 2;
+    b.strokeStyle = "rgba(35,35,35,0.8)";
+    b.lineWidth = 3;
     b.strokeRect(x, y, w, h);
-    r.fillStyle = "rgba(205,205,205,0.85)";
-    b.fillStyle = "rgba(30,30,30,0.85)";
-    for (let rx = x + 8; rx < x + w - 4; rx += 16) {
+    r.fillStyle = "rgba(215,215,215,0.8)";
+    b.fillStyle = "rgba(25,25,25,0.85)";
+    for (let rx = x + 12; rx < x + w - 6; rx += 22) {
       r.beginPath();
-      r.arc(rx, y + 5, 1.6, 0, 7);
+      r.arc(rx, y + 7, 2.2, 0, 7);
       r.fill();
       b.beginPath();
-      b.arc(rx, y + 5, 1.6, 0, 7);
+      b.arc(rx, y + 7, 2.2, 0, 7);
+      b.fill();
+    }
+    for (let ry = y + 12; ry < y + h - 6; ry += 22) {
+      r.beginPath();
+      r.arc(x + 7, ry, 2.2, 0, 7);
+      r.fill();
+      b.beginPath();
+      b.arc(x + 7, ry, 2.2, 0, 7);
       b.fill();
     }
   }
   // Scratches
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 120; i++) {
     const x = Math.random() * S;
     const y = Math.random() * S;
     const a = Math.random() * Math.PI;
-    const l = 8 + Math.random() * 50;
-    r.strokeStyle = `rgba(175,175,175,${0.15 + Math.random() * 0.3})`;
-    r.lineWidth = 1;
+    const l = 10 + Math.random() * 70;
+    r.strokeStyle = `rgba(185,185,185,${0.12 + Math.random() * 0.3})`;
+    r.lineWidth = 1.2;
     r.beginPath();
     r.moveTo(x, y);
     r.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
     r.stroke();
-    b.strokeStyle = "rgba(60,60,60,0.35)";
-    b.lineWidth = 1;
+    b.strokeStyle = "rgba(55,55,55,0.4)";
+    b.lineWidth = 1.2;
     b.beginPath();
     b.moveTo(x, y);
     b.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
     b.stroke();
   }
   // Smudge blotches
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 14; i++) {
     const x = Math.random() * S;
     const y = Math.random() * S;
-    const rad = 30 + Math.random() * 80;
+    const rad = 40 + Math.random() * 110;
     const g = r.createRadialGradient(x, y, 0, x, y, rad);
-    g.addColorStop(0, "rgba(150,150,150,0.10)");
-    g.addColorStop(1, "rgba(150,150,150,0)");
+    g.addColorStop(0, "rgba(155,155,155,0.10)");
+    g.addColorStop(1, "rgba(155,155,155,0)");
     r.fillStyle = g;
     r.beginPath();
     r.arc(x, y, rad, 0, 7);
@@ -134,6 +142,7 @@ export default function ArmorModeler() {
   const stageRef = useRef<THREE.Group | null>(null);
   const frameRef = useRef<number>(0);
   const rotRef = useRef({ x: 0, y: 0.35, tx: 0, ty: 0.35 });
+  const pulseRef = useRef<{ light?: THREE.PointLight; glow?: THREE.MeshBasicMaterial }>({});
 
   const colors = useMemo(() => [state.shell, state.plate, state.dark, state.energy], [state.shell, state.plate, state.dark, state.energy]);
 
@@ -149,8 +158,8 @@ export default function ArmorModeler() {
     const fov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = size.y / (2 * Math.tan(fov / 2));
     const fitW = size.x / (2 * Math.tan(fov / 2) * camera.aspect);
-    const dist = Math.max(fitH, fitW) * 1.22;
-    const dir = new THREE.Vector3(0.32, 0.16, 1).normalize();
+    const dist = Math.max(fitH, fitW) * 1.18;
+    const dir = new THREE.Vector3(0.3, 0.14, 1).normalize();
     camera.position.copy(center).addScaledVector(dir, dist);
     camera.lookAt(center);
     camera.near = dist / 100;
@@ -189,39 +198,40 @@ export default function ArmorModeler() {
         stage.remove(c);
         disposeObj(c);
       }
+      pulseRef.current = {};
 
       const [shellC, plateC, darkC, energyC] = colors;
       const { roughTex, bumpTex } = makePanelTextures();
 
-      // Sculpted body material — vertex colours carry the paint zones
+      // ---- Materials: painted metal with clearcoat, worn via procedural maps ----
       const bodyMat = new THREE.MeshPhysicalMaterial({
-        vertexColors: true, metalness: 0.85, roughness: 1.0,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.35,
-        clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.9,
+        vertexColors: true, metalness: 0.55, roughness: 0.85,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.4,
+        clearcoat: 0.7, clearcoatRoughness: 0.28, envMapIntensity: 1.0,
       });
       const shellMat = new THREE.MeshPhysicalMaterial({
-        color: shellC, metalness: 0.85, roughness: 1.0,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.35,
-        clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.9,
+        color: shellC, metalness: 0.6, roughness: 0.85,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.4,
+        clearcoat: 0.7, clearcoatRoughness: 0.28, envMapIntensity: 1.0,
       });
       const shellDS = shellMat.clone();
       shellDS.side = THREE.DoubleSide;
       const plateMat = new THREE.MeshPhysicalMaterial({
-        color: plateC, metalness: 1.0, roughness: 0.85,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.3,
-        clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 1.15,
+        color: plateC, metalness: 1.0, roughness: 0.7,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.35,
+        clearcoat: 0.3, clearcoatRoughness: 0.35, envMapIntensity: 1.25,
       });
       const plateDS = plateMat.clone();
       plateDS.side = THREE.DoubleSide;
       const darkMat = new THREE.MeshStandardMaterial({
-        color: darkC, metalness: 0.75, roughness: 1.2,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.3, envMapIntensity: 0.7,
+        color: darkC, metalness: 0.85, roughness: 1.1,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.35, envMapIntensity: 0.8,
       });
       const darkDS = darkMat.clone();
       darkDS.side = THREE.DoubleSide;
-      const edgeMat = new THREE.MeshStandardMaterial({ color: "#0c0d10", metalness: 0.8, roughness: 0.45 });
+      const edgeMat = new THREE.MeshStandardMaterial({ color: "#0b0c0f", metalness: 0.8, roughness: 0.5 });
       const reactorMat = new THREE.MeshBasicMaterial({ color: energyC });
-      const glowMat = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+      const glowMat = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
 
       const cShell = new THREE.Color(shellC);
       const cPlate = new THREE.Color(plateC);
@@ -243,92 +253,129 @@ export default function ArmorModeler() {
         mesh.scale.set(...scale);
         return mesh;
       };
+      const rbox = (parent: THREE.Object3D, w: number, h: number, d: number, r: number, material: THREE.Material, position: [number, number, number], rotation?: [number, number, number]) =>
+        addTo(parent, new RoundedBoxGeometry(w, h, d, 4, r), material, position, rotation);
 
       const id = s.preset.id;
       const hulk = id === "HULKBUSTER";
       const war = id === "WAR-MACHINE";
       const dragon = id === "DRAGON";
-      const bulk = (hulk ? 1.45 : war ? 1.15 : 1) * s.bulkJitter;
-      const limbR = hulk ? 1.5 : war ? 1.2 : 1;
-      const sx = 1.15 * bulk;
-      const sz = 0.78 * bulk;
+      const bulk = (hulk ? 1.3 : war ? 1.12 : 1) * s.bulkJitter;
+      const limbBulk = (hulk ? 1.45 : war ? 1.18 : 1) * s.bulkJitter;
 
-      // ---- Stage: shadow-catching floor disc + display ring ----
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(0.85, 64),
-        new THREE.MeshStandardMaterial({ color: "#0a141f", roughness: 0.95, metalness: 0 })
+      // ---- Stage: raised display platform + glowing ring + floor ----
+      const platform = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 1.02, 0.05, 72),
+        new THREE.MeshStandardMaterial({ color: "#111a26", metalness: 0.6, roughness: 0.45 })
       );
-      floor.position.set(0, -1.16, 0);
+      platform.position.set(0, -0.025, 0);
+      platform.receiveShadow = true;
+      stage.add(platform);
+      const stageRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.78, 0.011, 10, 128),
+        new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.75 })
+      );
+      stageRing.position.set(0, 0.004, 0);
+      stageRing.rotation.x = Math.PI / 2;
+      stage.add(stageRing);
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(4, 64),
+        new THREE.MeshStandardMaterial({ color: "#05090f", roughness: 0.95, metalness: 0 })
+      );
+      floor.position.set(0, -0.052, 0);
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
       stage.add(floor);
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.62, 0.012, 10, 96),
-        new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.5 })
-      );
-      ring.position.set(0, -1.155, 0);
-      ring.rotation.x = Math.PI / 2;
-      stage.add(ring);
 
-      // ---- TORSO: custom lofted shell with sculpted pecs, abs ripple and painted zones ----
+      // ---- TORSO: lofted shell, sculpted pecs/abs, painted vertex-colour zones ----
       const buildTorso = () => {
-        const profile: [number, number][] = [
-          [0.08, 0.17], [0.14, 0.24], [0.24, 0.265], [0.36, 0.255], [0.48, 0.24],
-          [0.6, 0.255], [0.74, 0.285], [0.9, 0.32], [1.05, 0.35], [1.18, 0.365],
-          [1.3, 0.35], [1.38, 0.3], [1.44, 0.22], [1.48, 0.12],
+        // [y, rx, rz, cz] bottom -> top
+        const rings: [number, number, number, number][] = [
+          [1.3, 0.26, 0.175, 0],
+          [1.42, 0.305, 0.205, 0.005],
+          [1.54, 0.315, 0.21, 0.005],
+          [1.64, 0.285, 0.19, 0],
+          [1.74, 0.29, 0.195, 0.005],
+          [1.86, 0.315, 0.215, 0.01],
+          [1.98, 0.35, 0.235, 0.01],
+          [2.1, 0.4, 0.26, 0.015],
+          [2.22, 0.435, 0.275, 0.015],
+          [2.34, 0.42, 0.26, 0.01],
+          [2.44, 0.36, 0.225, 0.005],
+          [2.52, 0.24, 0.17, 0],
+          [2.56, 0.13, 0.115, 0],
         ];
-        const radiusAt = (y: number) => {
-          if (y <= profile[0][0]) return profile[0][1];
-          for (let i = 1; i < profile.length; i++) {
-            if (y <= profile[i][0]) {
-              const [y0, r0] = profile[i - 1];
-              const [y1, r1] = profile[i];
-              const t = (y - y0) / (y1 - y0);
-              const sm = t * t * (3 - 2 * t);
-              return r0 + (r1 - r0) * sm;
-            }
-          }
-          return profile[profile.length - 1][1];
-        };
-        const tmpC = new THREE.Color();
-        const colorAt = (y: number) => {
-          const blend = 0.035;
-          const gIn = THREE.MathUtils.smoothstep(y, 0.44 - blend, 0.44 + blend);
-          const gOut = 1 - THREE.MathUtils.smoothstep(y, 0.78 - blend, 0.78 + blend);
-          tmpC.copy(cShell).lerp(cPlate, Math.min(gIn, gOut));
-          for (const gy of [0.555, 0.655]) {
-            const d = Math.abs(y - gy);
-            if (d < 0.012) tmpC.lerp(cDark, 1 - d / 0.012);
-          }
-          return tmpC;
-        };
-        const rings = 64;
-        const segs = 72;
-        const yMin = 0.08;
-        const yMax = 1.48;
+        const segs = 96;
+        const yMin = rings[0][0];
+        const yMax = rings[rings.length - 1][0];
+        const rows = 72;
         const positions: number[] = [];
         const cols: number[] = [];
         const uvs: number[] = [];
         const indices: number[] = [];
-        for (let i = 0; i <= rings; i++) {
-          const y = yMin + ((yMax - yMin) * i) / rings;
-          let r = radiusAt(y);
-          if (y > 0.44 && y < 0.78) r *= 1 + 0.012 * Math.sin(((y - 0.44) / 0.34) * Math.PI * 3);
-          const col = colorAt(y);
-          const pecG = Math.exp(-Math.pow((y - 1.13) / 0.17, 2));
+        const tmpC = new THREE.Color();
+        const gauss = (v: number, c: number, w: number) => Math.exp(-((v - c) * (v - c)) / (w * w));
+
+        const radiusAt = (y: number) => {
+          for (let i = 1; i < rings.length; i++) {
+            if (y <= rings[i][0]) {
+              const [y0, rx0, rz0, cz0] = rings[i - 1];
+              const [y1, rx1, rz1, cz1] = rings[i];
+              const t = (y - y0) / (y1 - y0);
+              const sm = t * t * (3 - 2 * t);
+              return { rx: rx0 + (rx1 - rx0) * sm, rz: rz0 + (rz1 - rz0) * sm, cz: cz0 + (cz1 - cz0) * sm };
+            }
+          }
+          const last = rings[rings.length - 1];
+          return { rx: last[1], rz: last[2], cz: last[3] };
+        };
+
+        for (let i = 0; i <= rows; i++) {
+          const y = yMin + ((yMax - yMin) * i) / rows;
+          const { rx, rz, cz } = radiusAt(y);
           for (let j = 0; j <= segs; j++) {
             const th = (j / segs) * Math.PI * 2;
-            const x = r * sx * Math.cos(th);
-            let z = r * sz * Math.sin(th);
-            const front = Math.max(0, Math.sin(th));
-            z += 0.065 * bulk * pecG * Math.pow(front, 1.2) * (0.25 + 0.75 * Math.abs(Math.sin(2 * th)));
-            z -= 0.014 * pecG * Math.exp(-Math.pow((th - Math.PI / 2) / 0.2, 2));
+            const cosT = Math.cos(th);
+            const sinT = Math.sin(th);
+            let x = rx * bulk * cosT;
+            let z = cz * bulk + rz * bulk * sinT;
+            const front = Math.max(0, sinT);
+            // Sculpted pecs
+            if (front > 0.05 && y > 1.95 && y < 2.45) {
+              for (const pcx of [-0.17, 0.17]) {
+                const g = gauss(x, pcx * bulk, 0.13 * bulk) * gauss(y, 2.24, 0.13);
+                z += 0.05 * bulk * g * Math.pow(front, 1.3);
+              }
+              // Centre chest groove
+              const groove = Math.max(0, 1 - Math.abs(x) / (0.035 * bulk));
+              const yFade = THREE.MathUtils.smoothstep(y, 2.0, 2.08) * (1 - THREE.MathUtils.smoothstep(y, 2.34, 2.42));
+              z -= 0.014 * groove * yFade * front;
+            }
+            // Segmented abs: horizontal grooves + centre line
+            if (front > 0.05 && y > 1.66 && y < 2.02) {
+              for (const gy of [1.8, 1.91]) {
+                z -= 0.011 * gauss(y, gy, 0.016) * front;
+              }
+              const centre = Math.max(0, 1 - Math.abs(x) / (0.028 * bulk));
+              z -= 0.009 * centre * front;
+            }
             positions.push(x, y, z);
-            cols.push(col.r, col.g, col.b);
-            uvs.push((j / segs) * 3, y * 1.4);
+            // Paint zones: red chest/hips, gold abs, dark waist band + grooves
+            tmpC.copy(cShell);
+            const absIn = THREE.MathUtils.smoothstep(y, 1.66, 1.72) * (1 - THREE.MathUtils.smoothstep(y, 1.98, 2.04));
+            tmpC.lerp(cPlate, absIn);
+            const waist = THREE.MathUtils.smoothstep(y, 1.58, 1.62) * (1 - THREE.MathUtils.smoothstep(y, 1.66, 1.7));
+            tmpC.lerp(cDark, waist * 0.85);
+            if (front > 0.3) {
+              for (const gy of [1.8, 1.91]) tmpC.lerp(cDark, 0.55 * gauss(y, gy, 0.014) * absIn);
+              const centre = Math.max(0, 1 - Math.abs(x) / (0.03 * bulk));
+              tmpC.lerp(cDark, 0.4 * centre * absIn);
+            }
+            cols.push(tmpC.r, tmpC.g, tmpC.b);
+            uvs.push((j / segs) * 3, ((y - yMin) / (yMax - yMin)) * 2);
           }
         }
-        for (let i = 0; i < rings; i++) {
+        for (let i = 0; i < rows; i++) {
           for (let j = 0; j < segs; j++) {
             const a = i * (segs + 1) + j;
             const b = a + 1;
@@ -339,16 +386,16 @@ export default function ArmorModeler() {
         }
         // Bottom cap
         const botIdx = positions.length / 3;
-        positions.push(0, 0.04, 0);
+        positions.push(0, yMin - 0.04, 0);
         cols.push(cShell.r, cShell.g, cShell.b);
         uvs.push(0.5, 0);
         for (let j = 0; j < segs; j++) indices.push(botIdx, j, j + 1);
         // Top cap
         const topIdx = positions.length / 3;
-        positions.push(0, 1.5, 0);
+        positions.push(0, yMax + 0.02, 0);
         cols.push(cShell.r, cShell.g, cShell.b);
         uvs.push(0.5, 2);
-        const topStart = rings * (segs + 1);
+        const topStart = rows * (segs + 1);
         for (let j = 0; j < segs; j++) indices.push(topIdx, topStart + j + 1, topStart + j);
 
         const geo = new THREE.BufferGeometry();
@@ -361,202 +408,223 @@ export default function ArmorModeler() {
       };
       add(buildTorso(), bodyMat, [0, 0, 0]);
 
-      // Belt band hugging the waist + buckle
-      const belt = add(new THREE.CylinderGeometry(0.262, 0.259, 0.08, 48, 1, true), darkDS, [0, 0.36, 0]);
-      belt.scale.set(sx, 1, sz);
-      add(new RoundedBoxGeometry(0.1, 0.05, 0.03, 2, 0.01), plateMat, [0, 0.36, 0.215 * bulk]);
-      // Codpiece — flattened, subtle
-      ball(group, 0.14, shellMat, [0, 0.15, 0.15 * bulk], [0.9 * bulk, 0.5, 0.4]);
-      // Backpack + tanks + nozzles
-      add(new RoundedBoxGeometry(0.36, 0.54, 0.14, 3, 0.04), darkMat, [0, 0.94, -0.3 * bulk]);
+      // Belt + buckle
+      const belt = add(new THREE.TorusGeometry(0.295, 0.034, 14, 72), darkMat, [0, 1.66, 0], [Math.PI / 2, 0, 0]);
+      belt.scale.set(bulk, 0.72 * bulk, 1);
+      rbox(group, 0.11, 0.055, 0.03, 0.012, plateMat, [0, 1.66, 0.215 * bulk]);
+      // Codpiece — subtle flattened plate
+      ball(group, 0.16, shellMat, [0, 1.4, 0.13 * bulk], [0.95 * bulk, 0.62, 0.45]);
+
+      // ---- Backpack: housing, thruster pods, tanks, vents ----
+      const pack = new THREE.Group();
+      pack.position.set(0, 2.08, -0.27 * bulk);
+      group.add(pack);
+      rbox(pack, 0.42 * bulk, 0.54, 0.16, 0.05, darkMat, [0, 0, 0]);
+      rbox(pack, 0.3 * bulk, 0.4, 0.03, 0.012, plateMat, [0, 0.02, -0.085]);
       for (let i = 0; i < 3; i++) {
-        add(new RoundedBoxGeometry(0.24, 0.045, 0.02, 2, 0.008), plateMat, [0, 1.08 - i * 0.13, -0.372 * bulk]);
+        rbox(pack, 0.2 * bulk, 0.028, 0.015, 0.006, edgeMat, [0, 0.12 - i * 0.11, -0.1]);
       }
       for (const side of [-1, 1]) {
-        add(new THREE.CapsuleGeometry(0.045, 0.3, 8, 16), plateMat, [side * 0.115, 0.94, -0.385 * bulk]);
-        add(new THREE.CylinderGeometry(0.032, 0.038, 0.09, 16), darkMat, [side * 0.115, 1.24, -0.36 * bulk], [0.3, 0, 0]);
+        addTo(pack, new THREE.CapsuleGeometry(0.05, 0.34, 8, 20), plateMat, [side * 0.24 * bulk, 0.02, -0.02]);
+        const pod = addTo(pack, new THREE.CylinderGeometry(0.058, 0.066, 0.2, 24), darkMat, [side * 0.12 * bulk, 0.34, -0.03], [0.45, 0, 0]);
+        pod.castShadow = true;
+        addTo(pack, new THREE.CylinderGeometry(0.066, 0.04, 0.09, 24), edgeMat, [side * 0.12 * bulk, 0.42, -0.075], [0.45, 0, 0]);
+        if (s.thrusters) {
+          const glow = addTo(pack, new THREE.CircleGeometry(0.032, 24), reactorMat, [side * 0.12 * bulk, 0.445, -0.105], [0.45 - Math.PI / 2 + Math.PI, 0, 0]);
+          glow.castShadow = false;
+        }
       }
 
-      // Arc reactor — circular ring + glowing core on the chest
+      // ---- Arc reactor ----
       if (s.reactor) {
-        add(new THREE.TorusGeometry(0.1, 0.017, 12, 48), plateMat, [0, 0.9, 0.262 * bulk]);
-        const core = add(new THREE.CircleGeometry(0.086, 48), reactorMat, [0, 0.9, 0.266 * bulk]);
+        const rz = 0.272 * bulk;
+        add(new THREE.TorusGeometry(0.092, 0.016, 14, 56), plateMat, [0, 2.12, rz], [-0.08, 0, 0]);
+        const core = add(new THREE.CircleGeometry(0.078, 48), reactorMat, [0, 2.12, rz + 0.004], [-0.08, 0, 0]);
         core.castShadow = false;
-        const glowDisc = add(new THREE.CircleGeometry(0.12, 48), glowMat, [0, 0.9, 0.258 * bulk]);
+        const glowDisc = add(new THREE.CircleGeometry(0.13, 48), glowMat, [0, 2.12, rz - 0.004], [-0.08, 0, 0]);
         glowDisc.castShadow = false;
-        const reactorLight = new THREE.PointLight(energyC, 1.6, 1.4);
-        reactorLight.position.set(0, 0.9, 0.55 * bulk);
+        pulseRef.current.glow = glowMat;
+        const reactorLight = new THREE.PointLight(energyC, 1.8, 2.2);
+        reactorLight.position.set(0, 2.12, 0.55 * bulk);
         group.add(reactorLight);
+        pulseRef.current.light = reactorLight;
       }
 
-      // ---- NECK + GORGET ----
-      add(new THREE.CylinderGeometry(0.1, 0.115, 0.18, 24), darkMat, [0, 1.49, 0]);
-      const gorgetProfile: [number, number][] = [[0.185, -0.035], [0.19, 0.0], [0.175, 0.03], [0.135, 0.055]];
-      const gorgetPts = gorgetProfile.map(([r, y]) => new THREE.Vector2(r, y));
-      const gorget = add(new THREE.LatheGeometry(gorgetPts, 48), shellDS, [0, 1.44, 0]);
-      gorget.scale.set(1.15 * bulk, 1, 0.85 * bulk);
+      // ---- Neck + gorget collar ----
+      add(new THREE.CylinderGeometry(0.105, 0.12, 0.18, 28), darkMat, [0, 2.55, 0]);
+      const gorgetProfile: [number, number][] = [[0.215, -0.05], [0.21, -0.015], [0.175, 0.025], [0.14, 0.05]];
+      const gorgetPts = gorgetProfile.map(([r, y]) => new THREE.Vector2(r * bulk, y));
+      const gorget = add(new THREE.LatheGeometry(gorgetPts, 56), shellDS, [0, 2.5, 0]);
+      gorget.scale.set(1.08, 1, 0.85);
 
-      // ---- HELMET: deformed sphere cranium + matching gold faceplate patch ----
-      const deformHead = (geo: THREE.BufferGeometry, R: number) => {
+      // ---- HELMET: lathe cranium + gold faceplate, vertex-deformed ----
+      const deformHelmet = (geo: THREE.BufferGeometry) => {
         const pos = geo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
           let x = pos.getX(i);
           const y = pos.getY(i);
           let z = pos.getZ(i);
-          const ny = y / R;
-          if (ny < 0) {
-            const f = 1 + ny * 0.2;
-            x *= f;
-            z *= f;
-          }
-          if (z < 0) z *= 0.92;
+          // Jaw taper
+          const t = THREE.MathUtils.clamp((-y - 0.02) / 0.18, 0, 1);
+          x *= 1 - 0.3 * t * t;
+          if (z > 0) z *= 1 - 0.16 * t;
+          // Flatten the face plane
+          if (z > 0.08) z = 0.08 + (z - 0.08) * 0.88;
+          // Brow bulge
+          if (z > 0.08) z += 0.014 * Math.exp(-Math.pow((y - 0.1) / 0.055, 2));
+          // Chin jut
+          if (z > 0.08) z += 0.01 * Math.exp(-Math.pow((y + 0.165) / 0.045, 2));
           pos.setXYZ(i, x, y, z);
         }
         geo.computeVertexNormals();
       };
       const headG = new THREE.Group();
-      headG.position.set(0, 1.56, 0);
-      headG.rotation.x = 0.08;
+      headG.position.set(0, 2.66, 0.01);
+      headG.rotation.x = 0.06;
+      headG.scale.setScalar(0.88);
       group.add(headG);
-      // Single sculpted helmet mesh — gold faceplate painted into the vertices
-      const helmetGeo = new THREE.SphereGeometry(0.225, 64, 48);
-      deformHead(helmetGeo, 0.225);
-      {
-        const pos = helmetGeo.attributes.position;
-        const cols = new Float32Array(pos.count * 3);
-        const tmp = new THREE.Color();
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i);
-          const y = pos.getY(i);
-          const z = pos.getZ(i);
-          const az = Math.atan2(z, x);
-          const pol = Math.acos(THREE.MathUtils.clamp(y / 0.225, -1, 1));
-          const dAz = Math.abs(az - Math.PI / 2);
-          const inFace = dAz < 0.92 && pol > 0.95 && pol < 2.45;
-          const edge = Math.min((0.92 - dAz) / 0.12, (pol - 0.95) / 0.12, (2.45 - pol) / 0.12);
-          const t = THREE.MathUtils.clamp(edge, 0, 1);
-          tmp.copy(cShell).lerp(cPlate, t);
-          cols[i * 3] = tmp.r;
-          cols[i * 3 + 1] = tmp.g;
-          cols[i * 3 + 2] = tmp.b;
-        }
-        helmetGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
-      }
-      const helmet = addTo(headG, helmetGeo, bodyMat, [0, 0.16, 0]);
-      helmet.scale.set(0.88, 1.05, 0.95);
-      // Eyes: angled glowing slits sitting proud of the faceplate surface
+
+      const craniumProfile: [number, number][] = [
+        [0.02, -0.2], [0.1, -0.195], [0.145, -0.16], [0.17, -0.1], [0.182, -0.02],
+        [0.185, 0.06], [0.178, 0.13], [0.155, 0.2], [0.115, 0.26], [0.065, 0.3], [0.02, 0.32], [0.001, 0.325],
+      ];
+      const craniumGeo = new THREE.LatheGeometry(craniumProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64);
+      deformHelmet(craniumGeo);
+      const cranium = addTo(headG, craniumGeo, shellMat, [0, 0, 0]);
+      cranium.scale.set(0.86, 1, 1.02);
+
+      const faceProfile: [number, number][] = [
+        [0.105, -0.19], [0.15, -0.155], [0.175, -0.1], [0.188, -0.02], [0.192, 0.06], [0.185, 0.13], [0.16, 0.17],
+      ];
+      const faceGeo = new THREE.LatheGeometry(faceProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64, -1.15, 2.3);
+      deformHelmet(faceGeo);
+      const faceplate = addTo(headG, faceGeo, plateDS, [0, 0, 0]);
+      faceplate.scale.set(0.86, 1, 1.02);
+
+      // Eyes: dark sockets + angled glowing slits
       for (const side of [-1, 1]) {
-        const eye = addTo(headG, new THREE.PlaneGeometry(0.085, 0.028), reactorMat, [side * 0.09, 0.215, 0.2], [-0.15, side * 0.5, side * 0.35]);
+        addTo(headG, new THREE.BoxGeometry(0.088, 0.032, 0.012), edgeMat, [side * 0.082, 0.075, 0.163], [-0.18, side * -0.42, side * 0.38]);
+        const eye = addTo(headG, new THREE.PlaneGeometry(0.074, 0.02), reactorMat, [side * 0.082, 0.075, 0.17], [-0.18, side * -0.42, side * 0.38]);
         eye.castShadow = false;
         // Ear discs
-        addTo(headG, new THREE.CylinderGeometry(0.055, 0.055, 0.035, 24), plateMat, [side * 0.2, 0.14, 0], [0, 0, Math.PI / 2]);
-        // Jaw vents
-        addTo(headG, new THREE.BoxGeometry(0.02, 0.06, 0.045), edgeMat, [side * 0.13, 0.04, 0.12], [0, side * 0.7, 0]);
+        addTo(headG, new THREE.CylinderGeometry(0.052, 0.052, 0.032, 28), plateMat, [side * 0.168, 0.0, 0], [0, 0, Math.PI / 2]);
+        // Jaw side vents
+        addTo(headG, new THREE.BoxGeometry(0.014, 0.055, 0.032), edgeMat, [side * 0.122, -0.085, 0.108], [0, side * -0.6, 0]);
       }
-      // Nose ridge + mouth slit
-      addTo(headG, new THREE.BoxGeometry(0.028, 0.13, 0.02), plateMat, [0, 0.15, 0.222], [0.18, 0, 0]);
-      addTo(headG, new THREE.BoxGeometry(0.1, 0.016, 0.015), edgeMat, [0, 0.04, 0.185], [-0.45, 0, 0]);
+      // Nose ridge, mouth slit, chin vent
+      addTo(headG, new THREE.BoxGeometry(0.024, 0.11, 0.018), plateMat, [0, 0.0, 0.176], [0.14, 0, 0]);
+      addTo(headG, new THREE.BoxGeometry(0.09, 0.014, 0.012), edgeMat, [0, -0.115, 0.156], [0.35, 0, 0]);
+      addTo(headG, new THREE.BoxGeometry(0.05, 0.02, 0.01), edgeMat, [0, -0.162, 0.142], [0.5, 0, 0]);
       // Dragon Slayer: horns + centre fin
       if (dragon) {
         for (const side of [-1, 1]) {
-          addTo(headG, new THREE.ConeGeometry(0.04, 0.24, 16), plateMat, [side * 0.145, 0.38, -0.03], [-0.3, 0, side * -0.5]);
+          addTo(headG, new THREE.ConeGeometry(0.04, 0.26, 20), plateMat, [side * 0.135, 0.3, -0.02], [-0.25, 0, side * -0.55]);
         }
-        addTo(headG, new THREE.BoxGeometry(0.018, 0.13, 0.27), plateMat, [0, 0.4, -0.05], [0.3, 0, 0]);
+        addTo(headG, new THREE.BoxGeometry(0.016, 0.13, 0.28), plateMat, [0, 0.34, -0.04], [0.25, 0, 0]);
       }
 
-      // Muscle-profile limb tubes (lathe) with painted vertex colours
-      const limbTube = (profile: [number, number][], color: THREE.Color, radiusScale: number) => {
+      // ---- Limb helpers: lathe profiles (bottom -> top) with muscle bulge deform ----
+      const limbLathe = (profile: [number, number][], radiusScale: number, bulge?: { y: number; w: number; amt: number; front: boolean }) => {
         const pts = profile.map(([r, y]) => new THREE.Vector2(r * radiusScale, y));
-        const geo = new THREE.LatheGeometry(pts, 40);
-        const count = geo.attributes.position.count;
-        const cols = new Float32Array(count * 3);
-        for (let i = 0; i < count; i++) {
-          cols[i * 3] = color.r;
-          cols[i * 3 + 1] = color.g;
-          cols[i * 3 + 2] = color.b;
+        const geo = new THREE.LatheGeometry(pts, 48);
+        if (bulge) {
+          const pos = geo.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const y = pos.getY(i);
+            const z = pos.getZ(i);
+            const g = Math.exp(-Math.pow((y - bulge.y) / bulge.w, 2));
+            if (bulge.front && z > 0) pos.setZ(i, z + bulge.amt * g);
+            if (!bulge.front && z < 0) pos.setZ(i, z - bulge.amt * g);
+          }
+          geo.computeVertexNormals();
         }
-        geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
         return geo;
       };
-      const upperArmProfile: [number, number][] = [[0.072, -0.42], [0.082, -0.34], [0.098, -0.22], [0.112, -0.1], [0.108, -0.02], [0.09, 0.03]];
-      const forearmProfile: [number, number][] = [[0.068, -0.4], [0.082, -0.3], [0.102, -0.18], [0.112, -0.08], [0.1, -0.01], [0.088, 0.02]];
-      const thighProfile: [number, number][] = [[0.105, -0.56], [0.122, -0.44], [0.145, -0.28], [0.155, -0.14], [0.14, -0.02], [0.12, 0.03]];
-      const shinProfile: [number, number][] = [[0.078, -0.52], [0.094, -0.4], [0.108, -0.24], [0.114, -0.1], [0.102, -0.01], [0.09, 0.02]];
+      const upperArmProfile: [number, number][] = [[0.082, -0.52], [0.086, -0.47], [0.095, -0.38], [0.108, -0.28], [0.12, -0.18], [0.122, -0.1], [0.105, -0.02], [0.07, 0.04]];
+      const forearmProfile: [number, number][] = [[0.085, -0.49], [0.098, -0.45], [0.112, -0.38], [0.12, -0.3], [0.118, -0.22], [0.108, -0.12], [0.092, -0.04], [0.075, 0.03]];
+      const thighProfile: [number, number][] = [[0.115, -0.53], [0.13, -0.46], [0.148, -0.36], [0.16, -0.24], [0.158, -0.14], [0.14, -0.04], [0.1, 0.04]];
+      const shinProfile: [number, number][] = [[0.075, -0.63], [0.082, -0.58], [0.095, -0.48], [0.108, -0.34], [0.115, -0.2], [0.11, -0.08], [0.095, 0.02]];
 
-      // ---- ARMS (shoulder pivot groups, slight outward tilt + elbow bend) ----
+      // ---- ARMS ----
       for (const side of [-1, 1]) {
         const armG = new THREE.Group();
-        armG.position.set(side * 0.46 * bulk, 1.18, 0);
-        armG.rotation.z = side * 0.1;
+        armG.position.set(side * 0.475 * bulk, 2.3, 0);
+        armG.rotation.z = side * 0.07;
         group.add(armG);
 
-        // Pauldron — lathe-turned layered plates over the shoulder
-        const pauldronProfile: [number, number][] = [[0.02, 0.16], [0.1, 0.145], [0.16, 0.1], [0.2, 0.03], [0.205, -0.01], [0.19, -0.03], [0.15, -0.02], [0.1, 0.02], [0.02, 0.04]];
-        const pauldronPts = pauldronProfile.map(([r, y]) => new THREE.Vector2(r * bulk, y));
-        const cap1 = addTo(armG, new THREE.LatheGeometry(pauldronPts, 48), shellDS, [side * 0.05, 0.02, 0], [0, 0, side * -0.18]);
-        cap1.scale.set(1.2, 1, 1.1);
-        const pauldron2Profile: [number, number][] = [[0.02, 0.1], [0.09, 0.09], [0.14, 0.055], [0.17, 0.01], [0.165, -0.015], [0.13, -0.01], [0.08, 0.015], [0.02, 0.03]];
-        const pauldron2Pts = pauldron2Profile.map(([r, y]) => new THREE.Vector2(r * bulk, y));
-        const cap2 = addTo(armG, new THREE.LatheGeometry(pauldron2Pts, 48), shellDS, [side * 0.055, -0.08, 0], [0, 0, side * -0.18]);
-        cap2.scale.set(1.18, 1, 1.08);
-        // Shoulder joint
-        ball(armG, 0.11 * bulk, darkMat, [0, 0, 0]);
-        // Upper arm: sculpted red tube
-        addTo(armG, limbTube(upperArmProfile, cShell, limbR), bodyMat, [side * 0.02, 0, 0]);
+        // Pauldron: spherical cap shell + gold rim trim
+        const pR = 0.215 * bulk;
+        const pTheta = Math.PI * 0.58;
+        const pauldron = addTo(armG, new THREE.SphereGeometry(pR, 56, 28, 0, Math.PI * 2, 0, pTheta), shellDS, [side * 0.03, 0.05, 0], [0, 0, side * -0.14]);
+        pauldron.scale.set(1.15, 0.85, 1.05);
+        const rimR = pR * Math.sin(pTheta);
+        const rimY = 0.05 + pR * Math.cos(pTheta) * 0.85;
+        const trim = addTo(armG, new THREE.TorusGeometry(rimR, 0.013, 12, 64), plateMat, [side * 0.03 + Math.sin(side * -0.14) * -rimY * 0.4, rimY, 0], [Math.PI / 2, 0, side * -0.14]);
+        trim.scale.set(1.15, 1.05, 1);
+        // Shoulder joint + upper arm
+        ball(armG, 0.105 * limbBulk, darkMat, [0, -0.02, 0]);
+        addTo(armG, limbLathe(upperArmProfile, limbBulk, { y: -0.16, w: 0.1, amt: 0.02, front: true }), shellMat, [side * 0.015, -0.02, 0]);
 
-        // Elbow pivot, forearm bent slightly forward
+        // Elbow + forearm gauntlet
         const elbowG = new THREE.Group();
-        elbowG.position.set(side * 0.03, -0.48, 0);
-        elbowG.rotation.x = -0.16;
+        elbowG.position.set(side * 0.02, -0.54, 0);
+        elbowG.rotation.x = -0.14;
         armG.add(elbowG);
-        ball(elbowG, 0.08 * limbR, darkMat, [0, 0, 0]);
-        // Forearm: sculpted gold gauntlet tube + dark wrist cuff
-        addTo(elbowG, limbTube(forearmProfile, cPlate, limbR), bodyMat, [0, 0, 0]);
-        const cuff = addTo(elbowG, new THREE.TorusGeometry(0.072 * limbR, 0.016, 10, 32), darkMat, [0, -0.38, 0], [Math.PI / 2, 0, 0]);
-        cuff.scale.set(1, 1, 1);
-        // Fist: rounded gauntlet block + thumb + palm repulsor
-        const fist = addTo(elbowG, new RoundedBoxGeometry(0.19 * limbR, 0.18 * limbR, 0.22 * limbR, 4, 0.06), shellMat, [0, -0.52, 0.01], [-0.1, 0, 0]);
-        fist.scale.set(1, 1, 1);
-        addTo(elbowG, new RoundedBoxGeometry(0.06 * limbR, 0.1 * limbR, 0.07 * limbR, 3, 0.025), shellMat, [-side * 0.085, -0.5, 0.05], [0, 0, side * 0.4]);
+        ball(elbowG, 0.078 * limbBulk, darkMat, [0, 0, 0]);
+        addTo(elbowG, limbLathe(forearmProfile, limbBulk, { y: -0.24, w: 0.12, amt: 0.012, front: true }), plateMat, [0, 0, 0]);
+        addTo(elbowG, new THREE.TorusGeometry(0.088 * limbBulk, 0.015, 12, 40), darkMat, [0, -0.48, 0], [Math.PI / 2, 0, 0]);
+
+        // Fist: palm block, curled fingers, thumb, knuckle plate, palm repulsor
+        const fistG = new THREE.Group();
+        fistG.position.set(0, -0.58, 0.005);
+        fistG.rotation.x = -0.12;
+        elbowG.add(fistG);
+        rbox(fistG, 0.155 * limbBulk, 0.15 * limbBulk, 0.17 * limbBulk, 0.045, shellMat, [0, 0, 0]);
+        rbox(fistG, 0.145 * limbBulk, 0.085 * limbBulk, 0.075 * limbBulk, 0.03, shellMat, [0, -0.055 * limbBulk, 0.075 * limbBulk], [0.5, 0, 0]);
+        rbox(fistG, 0.15 * limbBulk, 0.05 * limbBulk, 0.05 * limbBulk, 0.018, plateMat, [0, -0.025 * limbBulk, 0.095 * limbBulk], [0.35, 0, 0]);
+        addTo(fistG, new THREE.CapsuleGeometry(0.032 * limbBulk, 0.07 * limbBulk, 6, 16), shellMat, [-side * 0.078 * limbBulk, -0.02, 0.045], [0.4, 0, side * 0.5]);
         if (s.thrusters) {
-          const palm = addTo(elbowG, new THREE.CircleGeometry(0.04, 24), reactorMat, [0, -0.52, 0.115 * limbR], [-0.2, 0, 0]);
+          const palm = addTo(fistG, new THREE.CircleGeometry(0.038, 28), reactorMat, [0, -0.05 * limbBulk, 0.115 * limbBulk], [0.35, 0, 0]);
           palm.castShadow = false;
         }
 
         // War Machine: shoulder weapon pod with barrels
         if (war) {
-          addTo(armG, new RoundedBoxGeometry(0.15, 0.11, 0.34, 2, 0.03), darkMat, [side * 0.03, 0.17, -0.03]);
+          rbox(armG, 0.16, 0.12, 0.36, 0.03, darkMat, [side * 0.03, 0.19, -0.02]);
           for (let i = 0; i < 3; i++) {
-            addTo(armG, new THREE.CylinderGeometry(0.017, 0.017, 0.09, 10), edgeMat, [side * 0.03 + (i - 1) * 0.045, 0.17, 0.16], [Math.PI / 2, 0, 0]);
+            addTo(armG, new THREE.CylinderGeometry(0.016, 0.016, 0.1, 12), edgeMat, [side * 0.03 + (i - 1) * 0.045, 0.19, 0.18], [Math.PI / 2, 0, 0]);
           }
+          rbox(armG, 0.05, 0.16, 0.2, 0.015, plateMat, [side * 0.13, 0.12, -0.05]);
         }
       }
 
       // ---- LEGS ----
       for (const side of [-1, 1]) {
-        const legX = 0.16 * bulk;
-        // Hip joint + sculpted thigh tube
-        ball(group, 0.115 * limbR, darkMat, [side * legX, 0.18, 0]);
-        addTo(group, limbTube(thighProfile, cShell, limbR), bodyMat, [side * legX, 0.16, 0]);
-        // Knee + plate
-        ball(group, 0.085 * limbR, darkMat, [side * legX, -0.44, 0.01]);
-        ball(group, 0.075 * limbR, shellMat, [side * legX, -0.44, 0.05], [1.05, 0.85, 0.4]);
-        // Shin: sculpted gold tube
-        addTo(group, limbTube(shinProfile, cPlate, limbR), bodyMat, [side * legX, -0.5, 0]);
-        // Ankle + rounded boot + toe + sole
-        ball(group, 0.065 * limbR, darkMat, [side * legX, -1.04, 0]);
-        add(new RoundedBoxGeometry(0.17 * limbR, 0.11, 0.29, 3, 0.045), shellMat, [side * legX, -1.13, 0.04]);
-        ball(group, 0.07 * limbR, shellMat, [side * legX, -1.14, 0.15], [1, 0.55, 1.15]);
-        add(new RoundedBoxGeometry(0.16 * limbR, 0.035, 0.3, 2, 0.015), darkMat, [side * legX, -1.19, 0.04]);
-        // Boot thruster at the heel
+        const legX = 0.17 * bulk;
+        ball(group, 0.12 * limbBulk, darkMat, [side * legX, 1.5, 0]);
+        addTo(group, limbLathe(thighProfile, limbBulk, { y: -0.2, w: 0.12, amt: 0.022, front: true }), shellMat, [side * legX, 1.52, 0]);
+        // Knee joint + plate
+        ball(group, 0.09 * limbBulk, darkMat, [side * legX, 0.97, 0.01]);
+        ball(group, 0.085 * limbBulk, shellMat, [side * legX, 0.97, 0.055], [1.05, 0.9, 0.45]);
+        // Shin with calf bulge
+        addTo(group, limbLathe(shinProfile, limbBulk, { y: -0.18, w: 0.11, amt: 0.024, front: false }), plateMat, [side * legX, 0.99, 0]);
+        ball(group, 0.07 * limbBulk, darkMat, [side * legX, 0.36, 0]);
+        // Boot: shaft + foot + toe + sole + heel thruster
+        const bootG = new THREE.Group();
+        bootG.position.set(side * legX, 0, 0);
+        group.add(bootG);
+        rbox(bootG, 0.165 * limbBulk, 0.3, 0.21, 0.05, shellMat, [0, 0.24, 0]);
+        rbox(bootG, 0.165 * limbBulk, 0.13, 0.3, 0.045, shellMat, [0, 0.085, 0.045]);
+        ball(bootG, 0.082 * limbBulk, shellMat, [0, 0.075, 0.17], [1, 0.62, 1.15]);
+        rbox(bootG, 0.175 * limbBulk, 0.04, 0.33, 0.015, darkMat, [0, 0.02, 0.05]);
         if (s.thrusters) {
-          add(new THREE.CylinderGeometry(0.05, 0.042, 0.1, 20), darkMat, [side * legX, -1.13, -0.1], [Math.PI / 2, 0, 0]);
-          const bring = add(new THREE.RingGeometry(0.028, 0.05, 20), reactorMat, [side * legX, -1.13, -0.155], [0, Math.PI, 0]);
+          addTo(bootG, new THREE.CylinderGeometry(0.05, 0.04, 0.11, 24), darkMat, [0, 0.13, -0.13], [Math.PI / 2, 0, 0]);
+          const bring = addTo(bootG, new THREE.RingGeometry(0.026, 0.048, 24), reactorMat, [0, 0.13, -0.19], [0, Math.PI, 0]);
           bring.castShadow = false;
         }
       }
 
-      group.position.y = 0.05;
+      group.position.y = 0;
     },
     [colors]
   );
@@ -567,11 +635,12 @@ export default function ArmorModeler() {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#07111b");
+    scene.fog = new THREE.Fog(0x07111b, 9, 22);
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(38, element.clientWidth / Math.max(1, element.clientHeight), 0.1, 100);
     camera.position.set(1.2, 0.4, 5);
-    camera.lookAt(0, 0.1, 0);
+    camera.lookAt(0, 1.4, 0);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -579,7 +648,7 @@ export default function ArmorModeler() {
     renderer.setSize(element.clientWidth, element.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
@@ -588,7 +657,7 @@ export default function ArmorModeler() {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     scene.environment = pmrem.fromScene(room).texture;
-    scene.environmentIntensity = 0.6;
+    scene.environmentIntensity = 0.55;
     pmrem.dispose();
     room.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -598,18 +667,28 @@ export default function ArmorModeler() {
       }
     });
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-    const key = new THREE.DirectionalLight(0xffe2b0, 2.6);
-    key.position.set(4, 6, 4);
+    scene.add(new THREE.HemisphereLight(0xbdd7ff, 0x1a1208, 0.35));
+    const key = new THREE.DirectionalLight(0xffe6c0, 2.8);
+    key.position.set(3.5, 5.5, 4);
     key.castShadow = true;
     key.shadow.mapSize.width = 2048;
     key.shadow.mapSize.height = 2048;
+    key.shadow.camera.left = -2;
+    key.shadow.camera.right = 2;
+    key.shadow.camera.top = 3.5;
+    key.shadow.camera.bottom = -1;
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 15;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
+    key.target.position.set(0, 1.4, 0);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x65dfff, 1.6);
-    fill.position.set(-5, 1, 3);
+    scene.add(key.target);
+    const fill = new THREE.DirectionalLight(0x9fd8ff, 0.8);
+    fill.position.set(-4, 1.5, 3.5);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0x2869c5, 2.6);
-    rim.position.set(-3, 4, -5);
+    const rim = new THREE.DirectionalLight(0x3d7bff, 2.4);
+    rim.position.set(-3, 4, -4.5);
     scene.add(rim);
 
     const group = new THREE.Group();
@@ -656,6 +735,10 @@ export default function ArmorModeler() {
         groupRef.current.rotation.y = r.y;
         groupRef.current.rotation.x = r.x;
       }
+      const t = performance.now() / 1000;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+      if (pulseRef.current.light) pulseRef.current.light.intensity = 1.5 + pulse * 0.9;
+      if (pulseRef.current.glow) pulseRef.current.glow.opacity = 0.12 + pulse * 0.1;
       renderer.render(scene, camera);
     };
     animate();
@@ -694,7 +777,7 @@ export default function ArmorModeler() {
   }, [state, buildArmor, fitCamera]);
 
   const applyPreset = (preset: ArmorPreset) => {
-    setState({ ...state, preset, shell: preset.shell, plate: preset.plate, dark: preset.dark, energy: preset.energy });
+    setState({ ...state, preset, shell: preset.shell, plate: preset.plate, dark: preset.dark, energy: preset.energy, bulkJitter: 1 });
   };
 
   const randomize = () => {
@@ -714,7 +797,7 @@ export default function ArmorModeler() {
         energy: jitter(preset.energy),
         reactor: Math.random() > 0.1,
         thrusters: Math.random() > 0.1,
-        bulkJitter: 0.9 + Math.random() * 0.25,
+        bulkJitter: 0.92 + Math.random() * 0.2,
       });
       setGenerating(false);
     }, 250);
