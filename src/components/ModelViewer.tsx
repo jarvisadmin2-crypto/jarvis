@@ -13,22 +13,23 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#07111b");
-    const camera = new THREE.PerspectiveCamera(34, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
-    camera.position.set(armor ? .18 : 0, armor ? .1 : 0, armor ? 6.1 : 5.6);
-    camera.lookAt(0, armor ? .08 : 0, 0);
+    const camera = new THREE.PerspectiveCamera(36, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
+    camera.position.set(armor ? .65 : 0, armor ? .1 : 0, armor ? 6.5 : 5.6);
+    camera.lookAt(0, armor ? .12 : 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(element.clientWidth, element.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = .88;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     element.appendChild(renderer.domElement);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     scene.environment = pmrem.fromScene(room).texture;
+    scene.environmentIntensity = .48;
     pmrem.dispose();
     room.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -38,20 +39,22 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       }
     });
 
-    scene.add(new THREE.HemisphereLight(0x9adfff, 0x20101a, 2.1));
-    const key = new THREE.DirectionalLight(0xffe2b0, 4.4);
+    scene.add(new THREE.HemisphereLight(0x9adfff, 0x20101a, 1.35));
+    const key = new THREE.DirectionalLight(0xffe2b0, 2.8);
     key.position.set(3, 5, 5);
     key.castShadow = true;
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x65dfff, 2.3);
+    const fill = new THREE.DirectionalLight(0x65dfff, 1.35);
     fill.position.set(-4, 1, 3);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0x2869c5, 3.6);
+    const rim = new THREE.DirectionalLight(0x2869c5, 2.1);
     rim.position.set(-3, 3, -4);
     scene.add(rim);
 
     const group = new THREE.Group();
     scene.add(group);
+    const stage = new THREE.Group();
+    scene.add(stage);
     const colors = mark.includes("SUPERIOR")
       ? ["#b8c5d0", "#edf0e9", "#14202c"]
       : mark.includes("DRAGON")
@@ -59,8 +62,10 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
         : mark.includes("CAVE")
           ? ["#7b3034", "#b68855", "#202632"]
           : ["#ad142d", "#d8a33e", "#15212d"];
-    const shell = new THREE.MeshPhysicalMaterial({ color: colors[0], metalness: .55, roughness: .26, clearcoat: .9, clearcoatRoughness: .22 });
-    const gold = new THREE.MeshPhysicalMaterial({ color: colors[1], metalness: .62, roughness: .25, clearcoat: .8, clearcoatRoughness: .2 });
+    const shell = new THREE.MeshPhysicalMaterial({ color: colors[0], metalness: .42, roughness: .34, clearcoat: .58, clearcoatRoughness: .28 });
+    const backShell = shell.clone();
+    backShell.side = THREE.DoubleSide;
+    const gold = new THREE.MeshPhysicalMaterial({ color: colors[1], metalness: .48, roughness: .32, clearcoat: .55, clearcoatRoughness: .27 });
     const dark = new THREE.MeshStandardMaterial({ color: colors[2], metalness: .68, roughness: .34 });
     const edge = new THREE.MeshStandardMaterial({ color: "#56202b", metalness: .72, roughness: .3 });
     const reactor = new THREE.MeshBasicMaterial({ color: "#9df7ff" });
@@ -94,16 +99,29 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       group.scale.setScalar(1.22);
       group.position.y = -.28;
 
-      const halo = add(new THREE.TorusGeometry(1.44, .012, 8, 120), new THREE.MeshBasicMaterial({ color: "#147b9a", transparent: true, opacity: .58 }), [0, .27, -.42]);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.68, .012, 8, 120), new THREE.MeshBasicMaterial({ color: "#147b9a", transparent: true, opacity: .48 }));
+      halo.position.set(0, .05, -.52);
       halo.scale.y = 1.16;
-      const haloInner = add(new THREE.TorusGeometry(1.36, .006, 6, 120), new THREE.MeshBasicMaterial({ color: "#2acde7", transparent: true, opacity: .45 }), [0, .27, -.4]);
+      stage.add(halo);
+      const haloInner = new THREE.Mesh(new THREE.TorusGeometry(1.58, .006, 6, 120), new THREE.MeshBasicMaterial({ color: "#2acde7", transparent: true, opacity: .34 }));
+      haloInner.position.set(0, .05, -.5);
       haloInner.scale.y = 1.16;
-      add(new THREE.CircleGeometry(1.15, 64), new THREE.MeshBasicMaterial({ color: "#07111b", transparent: true, opacity: .7 }), [0, -1.14, -.14], [-Math.PI / 2, 0, 0]);
+      stage.add(haloInner);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(1.15, 64), new THREE.MeshBasicMaterial({ color: "#07111b", transparent: true, opacity: .34 }));
+      floor.position.set(0, -1.36, -.14);
+      floor.rotation.x = -Math.PI / 2;
+      stage.add(floor);
 
       // Flexible inner frame and segmented torso.
       capsule(.2, .7, dark, [0, .53, 0]);
       add(new THREE.CylinderGeometry(.24, .2, .18, 32), edge, [0, .12, 0]);
       plate([[-.31, 1.14], [-.27, 1.28], [-.18, 1.35], [.18, 1.35], [.27, 1.28], [.31, 1.14], [.27, .84], [.17, .71], [-.17, .71], [-.27, .84]], shell, .08, .16);
+      plate([[-.27, 1.18], [-.18, 1.29], [.18, 1.29], [.27, 1.18], [.23, .87], [0, .77], [-.23, .87]], backShell, -.3, .08);
+      plate([[-.18, .78], [.18, .78], [.15, .53], [-.15, .53]], edge, -.27, .05);
+      add(new THREE.BoxGeometry(.25, .42, .14), dark, [0, .99, -.34]);
+      for (let i = 0; i < 4; i++) {
+        add(new THREE.BoxGeometry(.22 - i * .02, .035, .025), gold, [0, 1.12 - i * .08, -.42]);
+      }
       plate([[-.2, .73], [.2, .73], [.18, .48], [-.18, .48]], gold, .12, .09);
       plate([[-.16, .49], [.16, .49], [.2, .24], [.14, .1], [-.14, .1], [-.2, .24]], shell, .1, .12);
       for (let i = 0; i < 3; i++) {
@@ -199,12 +217,10 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
 
     let down = false;
     let lastX = 0;
-    let dragged = false;
     const pointer = (event: PointerEvent) => {
       if (event.type === "pointerdown") {
         down = true;
         lastX = event.clientX;
-        dragged = true;
         renderer.domElement.setPointerCapture(event.pointerId);
       } else if (event.type === "pointermove" && down) {
         group.rotation.y += (event.clientX - lastX) * .009;
@@ -217,7 +233,6 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     let frame = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
-      if (!dragged) group.rotation.y += .00045;
       renderer.render(scene, camera);
     };
     animate();
@@ -235,6 +250,16 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       renderer.domElement.removeEventListener("pointerdown", pointer);
       renderer.domElement.removeEventListener("pointermove", pointer);
       renderer.domElement.removeEventListener("pointerup", pointer);
+      const geometries = new Set<THREE.BufferGeometry>();
+      const materials = new Set<THREE.Material>();
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          geometries.add(object.geometry);
+          (Array.isArray(object.material) ? object.material : [object.material]).forEach((material) => materials.add(material));
+        }
+      });
+      geometries.forEach((geometry) => geometry.dispose());
+      materials.forEach((material) => material.dispose());
       renderer.dispose();
       scene.environment?.dispose();
       element.removeChild(renderer.domElement);
