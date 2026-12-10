@@ -31,6 +31,7 @@ type BuildState = {
   energy: string;
   reactor: boolean;
   thrusters: boolean;
+  bulkJitter: number;
 };
 
 const DEFAULT_STATE: BuildState = {
@@ -41,6 +42,7 @@ const DEFAULT_STATE: BuildState = {
   energy: PRESETS[0].energy,
   reactor: true,
   thrusters: true,
+  bulkJitter: 1,
 };
 
 // Procedural panel-line / scratch textures so surfaces read as painted metal, not plastic
@@ -246,7 +248,7 @@ export default function ArmorModeler() {
       const hulk = id === "HULKBUSTER";
       const war = id === "WAR-MACHINE";
       const dragon = id === "DRAGON";
-      const bulk = hulk ? 1.45 : war ? 1.15 : 1;
+      const bulk = (hulk ? 1.45 : war ? 1.15 : 1) * s.bulkJitter;
       const limbR = hulk ? 1.5 : war ? 1.2 : 1;
       const sx = 1.15 * bulk;
       const sz = 0.78 * bulk;
@@ -319,7 +321,8 @@ export default function ArmorModeler() {
             const x = r * sx * Math.cos(th);
             let z = r * sz * Math.sin(th);
             const front = Math.max(0, Math.sin(th));
-            z += 0.05 * bulk * pecG * Math.pow(front, 1.2) * (0.25 + 0.75 * Math.abs(Math.sin(2 * th)));
+            z += 0.065 * bulk * pecG * Math.pow(front, 1.2) * (0.25 + 0.75 * Math.abs(Math.sin(2 * th)));
+            z -= 0.014 * pecG * Math.exp(-Math.pow((th - Math.PI / 2) / 0.2, 2));
             positions.push(x, y, z);
             cols.push(col.r, col.g, col.b);
             uvs.push((j / segs) * 3, y * 1.4);
@@ -388,8 +391,10 @@ export default function ArmorModeler() {
 
       // ---- NECK + GORGET ----
       add(new THREE.CylinderGeometry(0.1, 0.115, 0.18, 24), darkMat, [0, 1.49, 0]);
-      const gorget = add(new THREE.TorusGeometry(0.175, 0.028, 12, 48), shellMat, [0, 1.44, 0], [Math.PI / 2, 0, 0]);
-      gorget.scale.set(1.15 * bulk, 0.85 * bulk, 1);
+      const gorgetProfile: [number, number][] = [[0.185, -0.035], [0.19, 0.0], [0.175, 0.03], [0.135, 0.055]];
+      const gorgetPts = gorgetProfile.map(([r, y]) => new THREE.Vector2(r, y));
+      const gorget = add(new THREE.LatheGeometry(gorgetPts, 48), shellDS, [0, 1.44, 0]);
+      gorget.scale.set(1.15 * bulk, 1, 0.85 * bulk);
 
       // ---- HELMET: deformed sphere cranium + matching gold faceplate patch ----
       const deformHead = (geo: THREE.BufferGeometry, R: number) => {
@@ -413,16 +418,32 @@ export default function ArmorModeler() {
       headG.position.set(0, 1.56, 0);
       headG.rotation.x = 0.08;
       group.add(headG);
-      const craniumGeo = new THREE.SphereGeometry(0.225, 56, 40);
-      deformHead(craniumGeo, 0.225);
-      const cranium = addTo(headG, craniumGeo, shellMat, [0, 0.16, 0]);
-      cranium.scale.set(0.88, 1.05, 0.95);
-      const faceGeo = new THREE.SphereGeometry(0.238, 56, 40, Math.PI / 2 - 0.92, 1.84, 0.95, 1.5);
-      deformHead(faceGeo, 0.238);
-      const face = addTo(headG, faceGeo, plateDS, [0, 0.16, 0]);
-      face.scale.set(0.88, 1.05, 0.95);
-      // Subtle brow ridge hugging the faceplate above the eyes
-      addTo(headG, new THREE.BoxGeometry(0.26, 0.028, 0.03), plateMat, [0, 0.265, 0.2], [0.3, 0, 0]);
+      // Single sculpted helmet mesh — gold faceplate painted into the vertices
+      const helmetGeo = new THREE.SphereGeometry(0.225, 64, 48);
+      deformHead(helmetGeo, 0.225);
+      {
+        const pos = helmetGeo.attributes.position;
+        const cols = new Float32Array(pos.count * 3);
+        const tmp = new THREE.Color();
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const az = Math.atan2(z, x);
+          const pol = Math.acos(THREE.MathUtils.clamp(y / 0.225, -1, 1));
+          const dAz = Math.abs(az - Math.PI / 2);
+          const inFace = dAz < 0.92 && pol > 0.95 && pol < 2.45;
+          const edge = Math.min((0.92 - dAz) / 0.12, (pol - 0.95) / 0.12, (2.45 - pol) / 0.12);
+          const t = THREE.MathUtils.clamp(edge, 0, 1);
+          tmp.copy(cShell).lerp(cPlate, t);
+          cols[i * 3] = tmp.r;
+          cols[i * 3 + 1] = tmp.g;
+          cols[i * 3 + 2] = tmp.b;
+        }
+        helmetGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+      }
+      const helmet = addTo(headG, helmetGeo, bodyMat, [0, 0.16, 0]);
+      helmet.scale.set(0.88, 1.05, 0.95);
       // Eyes: angled glowing slits sitting proud of the faceplate surface
       for (const side of [-1, 1]) {
         const eye = addTo(headG, new THREE.PlaneGeometry(0.085, 0.028), reactorMat, [side * 0.09, 0.215, 0.2], [-0.15, side * 0.5, side * 0.35]);
@@ -459,8 +480,8 @@ export default function ArmorModeler() {
       };
       const upperArmProfile: [number, number][] = [[0.072, -0.42], [0.082, -0.34], [0.098, -0.22], [0.112, -0.1], [0.108, -0.02], [0.09, 0.03]];
       const forearmProfile: [number, number][] = [[0.068, -0.4], [0.082, -0.3], [0.102, -0.18], [0.112, -0.08], [0.1, -0.01], [0.088, 0.02]];
-      const thighProfile: [number, number][] = [[0.098, -0.56], [0.112, -0.44], [0.132, -0.28], [0.142, -0.14], [0.128, -0.02], [0.11, 0.03]];
-      const shinProfile: [number, number][] = [[0.072, -0.52], [0.086, -0.4], [0.1, -0.24], [0.106, -0.1], [0.096, -0.01], [0.084, 0.02]];
+      const thighProfile: [number, number][] = [[0.105, -0.56], [0.122, -0.44], [0.145, -0.28], [0.155, -0.14], [0.14, -0.02], [0.12, 0.03]];
+      const shinProfile: [number, number][] = [[0.078, -0.52], [0.094, -0.4], [0.108, -0.24], [0.114, -0.1], [0.102, -0.01], [0.09, 0.02]];
 
       // ---- ARMS (shoulder pivot groups, slight outward tilt + elbow bend) ----
       for (const side of [-1, 1]) {
@@ -469,11 +490,15 @@ export default function ArmorModeler() {
         armG.rotation.z = side * 0.1;
         group.add(armG);
 
-        // Pauldron — layered spherical cap shells over the shoulder
-        const cap1 = addTo(armG, new THREE.SphereGeometry(0.19 * bulk, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.52), shellDS, [side * 0.05, 0.06, 0], [0, 0, side * -0.18]);
-        cap1.scale.set(1.2, 0.8, 1.1);
-        const cap2 = addTo(armG, new THREE.SphereGeometry(0.165 * bulk, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), shellDS, [side * 0.055, -0.04, 0], [0, 0, side * -0.18]);
-        cap2.scale.set(1.18, 0.7, 1.08);
+        // Pauldron — lathe-turned layered plates over the shoulder
+        const pauldronProfile: [number, number][] = [[0.02, 0.16], [0.1, 0.145], [0.16, 0.1], [0.2, 0.03], [0.205, -0.01], [0.19, -0.03], [0.15, -0.02], [0.1, 0.02], [0.02, 0.04]];
+        const pauldronPts = pauldronProfile.map(([r, y]) => new THREE.Vector2(r * bulk, y));
+        const cap1 = addTo(armG, new THREE.LatheGeometry(pauldronPts, 48), shellDS, [side * 0.05, 0.02, 0], [0, 0, side * -0.18]);
+        cap1.scale.set(1.2, 1, 1.1);
+        const pauldron2Profile: [number, number][] = [[0.02, 0.1], [0.09, 0.09], [0.14, 0.055], [0.17, 0.01], [0.165, -0.015], [0.13, -0.01], [0.08, 0.015], [0.02, 0.03]];
+        const pauldron2Pts = pauldron2Profile.map(([r, y]) => new THREE.Vector2(r * bulk, y));
+        const cap2 = addTo(armG, new THREE.LatheGeometry(pauldron2Pts, 48), shellDS, [side * 0.055, -0.08, 0], [0, 0, side * -0.18]);
+        cap2.scale.set(1.18, 1, 1.08);
         // Shoulder joint
         ball(armG, 0.11 * bulk, darkMat, [0, 0, 0]);
         // Upper arm: sculpted red tube
@@ -490,7 +515,7 @@ export default function ArmorModeler() {
         const cuff = addTo(elbowG, new THREE.TorusGeometry(0.072 * limbR, 0.016, 10, 32), darkMat, [0, -0.38, 0], [Math.PI / 2, 0, 0]);
         cuff.scale.set(1, 1, 1);
         // Fist: rounded gauntlet block + thumb + palm repulsor
-        const fist = addTo(elbowG, new RoundedBoxGeometry(0.17 * limbR, 0.16 * limbR, 0.2 * limbR, 4, 0.055), shellMat, [0, -0.52, 0.01], [-0.1, 0, 0]);
+        const fist = addTo(elbowG, new RoundedBoxGeometry(0.19 * limbR, 0.18 * limbR, 0.22 * limbR, 4, 0.06), shellMat, [0, -0.52, 0.01], [-0.1, 0, 0]);
         fist.scale.set(1, 1, 1);
         addTo(elbowG, new RoundedBoxGeometry(0.06 * limbR, 0.1 * limbR, 0.07 * limbR, 3, 0.025), shellMat, [-side * 0.085, -0.5, 0.05], [0, 0, side * 0.4]);
         if (s.thrusters) {
@@ -520,7 +545,7 @@ export default function ArmorModeler() {
         addTo(group, limbTube(shinProfile, cPlate, limbR), bodyMat, [side * legX, -0.5, 0]);
         // Ankle + rounded boot + toe + sole
         ball(group, 0.065 * limbR, darkMat, [side * legX, -1.04, 0]);
-        add(new RoundedBoxGeometry(0.15 * limbR, 0.1, 0.27, 3, 0.04), shellMat, [side * legX, -1.13, 0.04]);
+        add(new RoundedBoxGeometry(0.17 * limbR, 0.11, 0.29, 3, 0.045), shellMat, [side * legX, -1.13, 0.04]);
         ball(group, 0.07 * limbR, shellMat, [side * legX, -1.14, 0.15], [1, 0.55, 1.15]);
         add(new RoundedBoxGeometry(0.16 * limbR, 0.035, 0.3, 2, 0.015), darkMat, [side * legX, -1.19, 0.04]);
         // Boot thruster at the heel
@@ -601,6 +626,7 @@ export default function ArmorModeler() {
     let down = false;
     let lastX = 0;
     let lastY = 0;
+    let lastInteract = performance.now();
     const pointer = (event: PointerEvent) => {
       if (event.type === "pointerdown") {
         down = true;
@@ -613,6 +639,7 @@ export default function ArmorModeler() {
         rotRef.current.tx = THREE.MathUtils.clamp(rotRef.current.tx, -0.6, 0.6);
         lastX = event.clientX;
         lastY = event.clientY;
+        lastInteract = performance.now();
       } else down = false;
     };
     renderer.domElement.addEventListener("pointerdown", pointer);
@@ -622,6 +649,7 @@ export default function ArmorModeler() {
     const animate = () => {
       frameRef.current = requestAnimationFrame(animate);
       const r = rotRef.current;
+      if (!down && performance.now() - lastInteract > 3000) r.ty += 0.0035;
       r.y += (r.ty - r.y) * 0.12;
       r.x += (r.tx - r.x) * 0.12;
       if (groupRef.current) {
@@ -686,6 +714,7 @@ export default function ArmorModeler() {
         energy: jitter(preset.energy),
         reactor: Math.random() > 0.1,
         thrusters: Math.random() > 0.1,
+        bulkJitter: 0.9 + Math.random() * 0.25,
       });
       setGenerating(false);
     }, 250);
