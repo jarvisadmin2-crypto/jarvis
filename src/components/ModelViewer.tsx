@@ -29,14 +29,14 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     renderer.setSize(element.clientWidth, element.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = .88;
+    renderer.toneMappingExposure = .9;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     element.appendChild(renderer.domElement);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     scene.environment = pmrem.fromScene(room).texture;
-    scene.environmentIntensity = .48;
+    scene.environmentIntensity = .16;
     pmrem.dispose();
     room.traverse((object) => {
       if (object instanceof THREE.Mesh) {
