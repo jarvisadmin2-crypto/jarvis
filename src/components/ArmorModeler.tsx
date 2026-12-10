@@ -49,15 +49,37 @@ export default function ArmorModeler() {
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
 
-  // Three.js refs — created once, reused
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const groupRef = useRef<THREE.Group | null>(null);
   const stageRef = useRef<THREE.Group | null>(null);
   const frameRef = useRef<number>(0);
+  const rotRef = useRef({ x: 0, y: 0.35, tx: 0, ty: 0.35 });
 
   const colors = useMemo(() => [state.shell, state.plate, state.dark, state.energy], [state.shell, state.plate, state.dark, state.energy]);
+
+  const fitCamera = useCallback(() => {
+    const camera = cameraRef.current;
+    const group = groupRef.current;
+    const element = host.current;
+    if (!camera || !group || !element) return;
+    const box = new THREE.Box3().setFromObject(group);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const fov = THREE.MathUtils.degToRad(camera.fov);
+    const fitH = maxDim / (2 * Math.tan(fov / 2));
+    const fitW = maxDim / (2 * Math.tan(fov / 2) * camera.aspect);
+    const dist = Math.max(fitH, fitW) * 1.35;
+    const dir = new THREE.Vector3(0.35, 0.18, 1).normalize();
+    camera.position.copy(center).addScaledVector(dir, dist);
+    camera.lookAt(center);
+    camera.near = dist / 100;
+    camera.far = dist * 100;
+    camera.updateProjectionMatrix();
+  }, []);
 
   const buildArmor = useCallback(
     (s: BuildState) => {
@@ -66,19 +88,16 @@ export default function ArmorModeler() {
       const stage = stageRef.current;
       if (!scene || !group || !stage) return;
 
-      // Clear existing armor meshes
       while (group.children.length) group.remove(group.children[0]);
       while (stage.children.length) stage.remove(stage.children[0]);
 
       const [shellC, plateC, darkC, energyC] = colors;
-      const shell = new THREE.MeshPhysicalMaterial({ color: shellC, metalness: 0.5, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.15 });
-      const backShell = shell.clone();
-      backShell.side = THREE.DoubleSide;
-      const plate = new THREE.MeshPhysicalMaterial({ color: plateC, metalness: 0.55, roughness: 0.22, clearcoat: 0.65, clearcoatRoughness: 0.12 });
-      const dark = new THREE.MeshStandardMaterial({ color: darkC, metalness: 0.75, roughness: 0.3 });
-      const edge = new THREE.MeshStandardMaterial({ color: "#3a141a", metalness: 0.8, roughness: 0.25 });
-      const reactor = new THREE.MeshBasicMaterial({ color: energyC });
-      const glow = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+      const shell = new THREE.MeshPhysicalMaterial({ color: shellC, metalness: 0.55, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.18 });
+      const plate = new THREE.MeshPhysicalMaterial({ color: plateC, metalness: 0.6, roughness: 0.24, clearcoat: 0.7, clearcoatRoughness: 0.15 });
+      const dark = new THREE.MeshStandardMaterial({ color: darkC, metalness: 0.8, roughness: 0.35 });
+      const edge = new THREE.MeshStandardMaterial({ color: "#1a0d10", metalness: 0.85, roughness: 0.3 });
+      const reactorMat = new THREE.MeshBasicMaterial({ color: energyC });
+      const glowMat = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
 
       const add = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], rotation?: [number, number, number]) => {
         const mesh = new THREE.Mesh(geometry, material);
@@ -96,187 +115,172 @@ export default function ArmorModeler() {
       };
       const capsule = (radius: number, length: number, material: THREE.Material, position: [number, number, number], rotation: [number, number, number] = [0, 0, 0]) =>
         add(new THREE.CapsuleGeometry(radius, length, 12, 24), material, position, rotation);
-      const plateShape = (points: [number, number][], material: THREE.Material, z: number, depth = 0.1) => {
+      const plateShape = (points: [number, number][], material: THREE.Material, z: number, depth = 0.08) => {
         const shape = new THREE.Shape();
         shape.moveTo(points[0][0], points[0][1]);
         points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
         shape.closePath();
-        const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.03, bevelThickness: 0.03 });
+        const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.02, bevelThickness: 0.02 });
         return add(geometry, material, [0, 0, z]);
       };
 
       const hulk = s.preset.id === "HULKBUSTER";
-      const mult = hulk ? 2.4 : 1;
+      const mult = hulk ? 1.9 : 1;
       group.scale.setScalar(mult);
-      group.position.y = hulk ? -0.55 : -0.32;
 
-      // Halo ring and floor
+      // Stage: halo + floor disc
       const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(1.75, 0.014, 10, 140),
-        new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.5 })
+        new THREE.TorusGeometry(1.15, 0.012, 10, 120),
+        new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.45 })
       );
-      halo.position.set(0, 0.05, -0.55);
-      halo.scale.y = 1.2;
+      halo.position.set(0, 0.02, -0.35);
+      halo.scale.y = 1.25;
       stage.add(halo);
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(1.2, 80),
-        new THREE.MeshBasicMaterial({ color: "#07111b", transparent: true, opacity: 0.35 })
+        new THREE.CircleGeometry(0.85, 64),
+        new THREE.MeshBasicMaterial({ color: "#07111b", transparent: true, opacity: 0.4 })
       );
-      floor.position.set(0, -1.42, -0.16);
+      floor.position.set(0, -1.28, -0.1);
       floor.rotation.x = -Math.PI / 2;
       stage.add(floor);
 
-      // Torso frame
-      capsule(0.22, 0.75, dark, [0, 0.55, 0]);
-      add(new THREE.CylinderGeometry(0.26, 0.22, 0.2, 32), edge, [0, 0.14, 0]);
-      plateShape(
-        [[-0.34, 1.2], [-0.29, 1.34], [-0.2, 1.42], [0.2, 1.42], [0.29, 1.34], [0.34, 1.2], [0.29, 0.88], [0.19, 0.75], [-0.19, 0.75], [-0.29, 0.88]],
-        shell,
-        0.1,
-        0.18
-      );
-      plateShape(
-        [[-0.29, 1.24], [-0.2, 1.35], [0.2, 1.35], [0.29, 1.24], [0.25, 0.92], [0, 0.82], [-0.25, 0.92]],
-        backShell,
-        -0.32,
-        0.1
-      );
-      plateShape([[-0.2, 0.82], [0.2, 0.82], [0.17, 0.56], [-0.17, 0.56]], edge, -0.29, 0.06);
-      add(new THREE.BoxGeometry(0.28, 0.46, 0.16), dark, [0, 1.04, -0.36]);
-      for (let i = 0; i < 4; i++) {
-        add(new THREE.BoxGeometry(0.24 - i * 0.02, 0.04, 0.03), plate, [0, 1.16 - i * 0.09, -0.44]);
-      }
-      plateShape([[-0.22, 0.76], [0.22, 0.76], [0.2, 0.5], [-0.2, 0.5]], plate, 0.13, 0.1);
-      plateShape([[-0.18, 0.52], [0.18, 0.52], [0.22, 0.26], [0.16, 0.1], [-0.16, 0.1], [-0.22, 0.26]], shell, 0.11, 0.14);
-      for (let i = 0; i < 3; i++) {
-        add(new THREE.BoxGeometry(0.32 - i * 0.03, 0.042, 0.24), edge, [0, 0.46 - i * 0.085, 0.2]);
-      }
-      plateShape(
-        [[-0.32, 0.24], [-0.22, 0.34], [0, 0.26], [0.22, 0.34], [0.32, 0.24], [0.26, 0.06], [0, -0.06], [-0.26, 0.06]],
-        plate,
-        0.12,
-        0.1
-      );
+      // ---- TORSO: lathe-turned rounded shell (no more flat boxes) ----
+      const torsoPts: THREE.Vector2[] = [];
+      const profile: [number, number][] = [
+        [0.001, -0.55], [0.16, -0.54], [0.24, -0.48], [0.27, -0.38], [0.26, -0.28],
+        [0.24, -0.18], [0.26, -0.05], [0.3, 0.08], [0.33, 0.22], [0.34, 0.36],
+        [0.32, 0.48], [0.28, 0.58], [0.22, 0.66], [0.15, 0.71], [0.001, 0.73],
+      ];
+      profile.forEach(([x, y]) => torsoPts.push(new THREE.Vector2(x, y)));
+      const torso = add(new THREE.LatheGeometry(torsoPts, 48), shell, [0, 0.35, 0]);
+      torso.scale.set(1.15, 1, 0.82);
 
-      // Chest plates and arc reactor
-      plateShape([[-0.32, 1.28], [-0.14, 1.36], [-0.15, 1.1], [-0.26, 0.98], [-0.38, 1.12]], plate, 0.28, 0.06);
-      plateShape([[0.32, 1.28], [0.14, 1.36], [0.15, 1.1], [0.26, 0.98], [0.38, 1.12]], plate, 0.28, 0.06);
+      // Chest plate (gold) — curved extrude hugging the chest
+      plateShape(
+        [[-0.3, 0.95], [-0.24, 1.08], [-0.1, 1.14], [0.1, 1.14], [0.24, 1.08], [0.3, 0.95], [0.26, 0.78], [0.12, 0.7], [-0.12, 0.7], [-0.26, 0.78]],
+        plate, 0.22, 0.07
+      );
+      // Abs plate
+      plateShape([[-0.2, 0.68], [0.2, 0.68], [0.18, 0.48], [-0.18, 0.48]], plate, 0.2, 0.06);
+      // Pelvis / codpiece
+      plateShape(
+        [[-0.24, 0.46], [0.24, 0.46], [0.22, 0.28], [0.12, 0.18], [-0.12, 0.18], [-0.22, 0.28]],
+        shell, 0.18, 0.08
+      );
+      // Back plate
+      plateShape(
+        [[-0.26, 1.0], [0.26, 1.0], [0.24, 0.7], [-0.24, 0.7]],
+        shell, -0.3, 0.06
+      );
+      // Backpack unit
+      add(new THREE.BoxGeometry(0.34, 0.5, 0.14), dark, [0, 0.85, -0.34]);
+      for (let i = 0; i < 3; i++) {
+        add(new THREE.BoxGeometry(0.28, 0.05, 0.03), plate, [0, 0.98 - i * 0.12, -0.42]);
+      }
+
+      // Arc reactor — circular, movie-accurate
       if (s.reactor) {
-        const reactorShape = new THREE.Shape();
-        reactorShape.moveTo(-0.15, 0.13);
-        reactorShape.lineTo(0.15, 0.13);
-        reactorShape.lineTo(0, -0.13);
-        reactorShape.closePath();
-        add(
-          new THREE.ExtrudeGeometry(reactorShape, { depth: 0.03, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.012, bevelThickness: 0.012 }),
-          glow,
-          [0, 0.94, 0.3]
-        );
-        const coreShape = new THREE.Shape();
-        coreShape.moveTo(-0.1, 0.085);
-        coreShape.lineTo(0.1, 0.085);
-        coreShape.lineTo(0, -0.09);
-        coreShape.closePath();
-        add(
-          new THREE.ExtrudeGeometry(coreShape, { depth: 0.05, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.01, bevelThickness: 0.01 }),
-          reactor,
-          [0, 0.94, 0.34]
-        );
-        const reactorLight = new THREE.PointLight(energyC, 2, 1.6);
-        reactorLight.position.set(0, 1, 0.65);
+        const ring = add(new THREE.TorusGeometry(0.11, 0.018, 12, 48), plate, [0, 0.92, 0.3]);
+        ring.rotation.x = 0;
+        const core = add(new THREE.CircleGeometry(0.095, 48), reactorMat, [0, 0.92, 0.295]);
+        core.castShadow = false;
+        const glowDisc = add(new THREE.CircleGeometry(0.16, 48), glowMat, [0, 0.92, 0.29]);
+        glowDisc.castShadow = false;
+        const reactorLight = new THREE.PointLight(energyC, 1.6, 1.4);
+        reactorLight.position.set(0, 0.92, 0.55);
         group.add(reactorLight);
       }
 
-      // Helmet
-      sphere(0.24, shell, [0, 1.62, 0.02], [0.92, 1.15, 0.86]);
-      plateShape(
-        [[-0.21, 1.74], [-0.18, 1.82], [0.18, 1.82], [0.21, 1.74], [0.18, 1.52], [0.11, 1.42], [-0.11, 1.42], [-0.18, 1.52]],
-        plate,
-        0.22,
-        0.14
-      );
-      plateShape(
-        [[-0.19, 1.8], [-0.14, 1.87], [0.14, 1.87], [0.19, 1.8], [0.14, 1.72], [-0.14, 1.72]],
-        shell,
-        0.18,
-        0.1
-      );
-      plateShape([[-0.16, 1.7], [-0.05, 1.68], [-0.07, 1.65], [-0.165, 1.66]], reactor, 0.36, 0.02);
-      plateShape([[0.16, 1.7], [0.05, 1.68], [0.07, 1.65], [0.165, 1.66]], reactor, 0.36, 0.02);
-      plateShape([[-0.058, 1.63], [0.058, 1.63], [0.038, 1.5], [0, 1.47], [-0.038, 1.5]], shell, 0.37, 0.04);
-      plateShape([[-0.11, 1.49], [0.11, 1.49], [0.08, 1.45], [-0.08, 1.45]], edge, 0.33, 0.05);
+      // ---- HELMET ----
+      // Neck
+      add(new THREE.CylinderGeometry(0.11, 0.13, 0.16, 24), dark, [0, 1.12, 0]);
+      // Cranium
+      sphere(0.21, shell, [0, 1.38, 0], [0.88, 1.08, 0.92]);
+      // Gold faceplate — curved, wraps the front
+      const face = sphere(0.205, plate, [0, 1.36, 0.045], [0.82, 1.02, 0.88]);
+      face.scale.z = 0.88;
+      // Brow ridge
+      plateShape([[-0.16, 1.5], [0.16, 1.5], [0.14, 1.44], [-0.14, 1.44]], plate, 0.2, 0.05);
+      // Eyes — angled slits
+      plateShape([[-0.13, 1.44], [-0.04, 1.42], [-0.05, 1.39], [-0.13, 1.4]], reactorMat, 0.21, 0.015);
+      plateShape([[0.13, 1.44], [0.04, 1.42], [0.05, 1.39], [0.13, 1.4]], reactorMat, 0.21, 0.015);
+      // Nose bridge
+      plateShape([[-0.035, 1.42], [0.035, 1.42], [0.025, 1.3], [0, 1.28], [-0.025, 1.3]], plate, 0.22, 0.03);
+      // Mouth slit
+      plateShape([[-0.09, 1.27], [0.09, 1.27], [0.07, 1.24], [-0.07, 1.24]], edge, 0.2, 0.02);
+      // Jaw / chin
+      plateShape([[-0.12, 1.24], [0.12, 1.24], [0.09, 1.18], [0, 1.16], [-0.09, 1.18]], plate, 0.18, 0.04);
+      // Ear discs
       for (const side of [-1, 1]) {
-        sphere(0.095, plate, [side * 0.225, 1.61, 0], [0.6, 1.2, 0.8]);
-        add(new THREE.CylinderGeometry(0.21, 0.22, 0.12, 32), edge, [side * 0.22, 1.59, -0.02], [0, 0, Math.PI / 2]);
+        const ear = add(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 24), plate, [side * 0.185, 1.36, 0], [0, 0, Math.PI / 2]);
+        ear.castShadow = true;
       }
 
-      // Arms and legs
+      // ---- ARMS ----
       for (const side of [-1, 1]) {
-        sphere(0.21, shell, [side * 0.44, 1.22, 0], [1.3, 1, 1.1]);
+        // Pauldron — layered dome
+        sphere(0.19, shell, [side * 0.38, 1.02, 0], [1.25, 0.95, 1.1]);
+        sphere(0.16, plate, [side * 0.4, 1.06, 0.02], [1.2, 0.8, 1.05]);
+        // Upper arm
+        capsule(0.085, 0.22, dark, [side * 0.46, 0.78, 0], [0, 0, side * -0.1]);
         plateShape(
-          [[side * 0.3, 1.34], [side * 0.46, 1.44], [side * 0.62, 1.32], [side * 0.58, 1.16], [side * 0.4, 1.12]],
-          plate,
-          0.2,
-          0.1
+          [[side * 0.38, 0.92], [side * 0.54, 0.94], [side * 0.56, 0.72], [side * 0.44, 0.66], [side * 0.38, 0.78]],
+          shell, 0.1, 0.07
         );
-        capsule(0.105, 0.3, dark, [side * 0.54, 0.95, 0], [0, 0, side * -0.12]);
+        // Elbow
+        sphere(0.09, edge, [side * 0.48, 0.6, 0.01], [1, 0.9, 1]);
+        // Forearm gauntlet
+        capsule(0.08, 0.2, dark, [side * 0.5, 0.42, 0.02], [0, 0, side * -0.04]);
         plateShape(
-          [[side * 0.46, 1.1], [side * 0.58, 1.13], [side * 0.63, 0.88], [side * 0.54, 0.76], [side * 0.46, 0.82]],
-          shell,
-          0.18,
-          0.09
+          [[side * 0.42, 0.54], [side * 0.58, 0.54], [side * 0.59, 0.32], [side * 0.5, 0.26], [side * 0.42, 0.34]],
+          plate, 0.11, 0.08
         );
-        sphere(0.115, edge, [side * 0.57, 0.72, 0.02], [1.1, 0.9, 1]);
-        sphere(0.13, plate, [side * 0.57, 0.72, 0.02], [1.05, 0.75, 0.9]);
-        capsule(0.1, 0.3, dark, [side * 0.6, 0.5, 0.02], [0, 0, side * -0.03]);
-        plateShape(
-          [[side * 0.48, 0.64], [side * 0.66, 0.64], [side * 0.69, 0.4], [side * 0.61, 0.33], [side * 0.47, 0.4]],
-          plate,
-          0.19,
-          0.11
-        );
-        sphere(0.115, shell, [side * 0.6, 0.3, 0.04], [1.1, 0.85, 0.85]);
-        add(new THREE.BoxGeometry(0.17, 0.07, 0.21), edge, [side * 0.6, 0.25, 0.04]);
-
-        capsule(0.12, 0.28, dark, [side * 0.15, -0.06, 0]);
-        plateShape(
-          [[side * 0.07, 0.14], [side * 0.23, 0.15], [side * 0.27, -0.12], [side * 0.19, -0.28], [side * 0.07, -0.21]],
-          shell,
-          0.11,
-          0.11
-        );
-        plateShape(
-          [[side * 0.08, -0.2], [side * 0.19, -0.22], [side * 0.23, -0.33], [side * 0.14, -0.39], [side * 0.07, -0.33]],
-          plate,
-          0.16,
-          0.09
-        );
-        capsule(0.115, 0.28, dark, [side * 0.15, -0.46, -0.02]);
-        plateShape(
-          [[side * 0.08, -0.36], [side * 0.22, -0.38], [side * 0.23, -0.63], [side * 0.17, -0.75], [side * 0.07, -0.71]],
-          shell,
-          0.13,
-          0.13
-        );
-        plateShape(
-          [[side * 0.095, -0.42], [side * 0.195, -0.43], [side * 0.2, -0.65], [side * 0.1, -0.69]],
-          plate,
-          0.27,
-          0.05
-        );
-        add(new THREE.BoxGeometry(0.24, 0.13, 0.34), dark, [side * 0.15, -0.84, 0.06]);
-        add(new THREE.BoxGeometry(0.23, 0.04, 0.33), plate, [side * 0.15, -0.77, 0.09]);
-
+        // Repulsor in palm
         if (s.thrusters) {
-          add(new THREE.CylinderGeometry(0.08, 0.06, 0.18, 20), dark, [side * 0.15, -1.06, 0.03], [Math.PI / 2, 0, 0]);
-          add(new THREE.RingGeometry(0.05, 0.085, 20), reactor, [side * 0.15, -1.06, 0.21], [Math.PI / 2, 0, 0]);
+          const palm = add(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 24), reactorMat, [side * 0.5, 0.24, 0.06], [Math.PI / 2, 0, 0]);
+          palm.castShadow = false;
+        }
+        // Fist
+        sphere(0.085, shell, [side * 0.5, 0.2, 0.03], [1.05, 0.85, 0.95]);
+      }
+
+      // ---- LEGS ----
+      for (const side of [-1, 1]) {
+        // Thigh
+        capsule(0.1, 0.24, dark, [side * 0.14, -0.02, 0]);
+        plateShape(
+          [[side * 0.05, 0.14], [side * 0.23, 0.15], [side * 0.25, -0.1], [side * 0.17, -0.22], [side * 0.05, -0.16]],
+          shell, 0.09, 0.09
+        );
+        // Knee
+        sphere(0.09, plate, [side * 0.14, -0.26, 0.04], [1, 0.85, 0.9]);
+        // Shin
+        capsule(0.09, 0.24, dark, [side * 0.14, -0.48, -0.01]);
+        plateShape(
+          [[side * 0.06, -0.34], [side * 0.22, -0.35], [side * 0.22, -0.6], [side * 0.15, -0.7], [side * 0.06, -0.66]],
+          shell, 0.1, 0.1
+        );
+        plateShape(
+          [[side * 0.09, -0.4], [side * 0.19, -0.41], [side * 0.19, -0.62], [side * 0.1, -0.65]],
+          plate, 0.2, 0.04
+        );
+        // Boot
+        add(new THREE.BoxGeometry(0.17, 0.09, 0.28), dark, [side * 0.14, -0.78, 0.05]);
+        add(new THREE.BoxGeometry(0.16, 0.03, 0.27), plate, [side * 0.14, -0.72, 0.06]);
+        // Boot thruster
+        if (s.thrusters) {
+          add(new THREE.CylinderGeometry(0.055, 0.04, 0.12, 20), dark, [side * 0.14, -0.88, 0.02], [Math.PI / 2, 0, 0]);
+          const ring = add(new THREE.RingGeometry(0.03, 0.055, 20), reactorMat, [side * 0.14, -0.88, 0.09], [Math.PI / 2, 0, 0]);
+          ring.castShadow = false;
         }
       }
+
+      // Center the whole figure vertically around origin
+      group.position.y = 0.05;
     },
     [colors]
   );
 
-  // Set up Three.js scene once
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -285,9 +289,9 @@ export default function ArmorModeler() {
     scene.background = new THREE.Color("#07111b");
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(36, element.clientWidth / Math.max(1, element.clientHeight), 0.1, 100);
-    camera.position.set(0.7, 0.15, 7);
-    camera.lookAt(0, 0.15, 0);
+    const camera = new THREE.PerspectiveCamera(38, element.clientWidth / Math.max(1, element.clientHeight), 0.1, 100);
+    camera.position.set(1.2, 0.4, 5);
+    camera.lookAt(0, 0.1, 0);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -295,7 +299,7 @@ export default function ArmorModeler() {
     renderer.setSize(element.clientWidth, element.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.15;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
@@ -304,7 +308,7 @@ export default function ArmorModeler() {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     scene.environment = pmrem.fromScene(room).texture;
-    scene.environmentIntensity = 0.25;
+    scene.environmentIntensity = 0.3;
     pmrem.dispose();
     room.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -314,17 +318,17 @@ export default function ArmorModeler() {
       }
     });
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-    const key = new THREE.DirectionalLight(0xffe2b0, 3.5);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const key = new THREE.DirectionalLight(0xffe2b0, 3.2);
     key.position.set(4, 6, 4);
     key.castShadow = true;
     key.shadow.mapSize.width = 2048;
     key.shadow.mapSize.height = 2048;
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x65dfff, 1.8);
+    const fill = new THREE.DirectionalLight(0x65dfff, 1.6);
     fill.position.set(-5, 1, 3);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0x2869c5, 2.8);
+    const rim = new THREE.DirectionalLight(0x2869c5, 2.6);
     rim.position.set(-3, 4, -5);
     scene.add(rim);
 
@@ -336,39 +340,49 @@ export default function ArmorModeler() {
     scene.add(stage);
     stageRef.current = stage;
 
-    // Initial build
     buildArmor(state);
+    fitCamera();
 
-    // Interaction
     let down = false;
     let lastX = 0;
+    let lastY = 0;
     const pointer = (event: PointerEvent) => {
       if (event.type === "pointerdown") {
         down = true;
         lastX = event.clientX;
+        lastY = event.clientY;
         renderer.domElement.setPointerCapture(event.pointerId);
       } else if (event.type === "pointermove" && down) {
-        if (groupRef.current) groupRef.current.rotation.y += (event.clientX - lastX) * 0.008;
+        rotRef.current.ty += (event.clientX - lastX) * 0.008;
+        rotRef.current.tx += (event.clientY - lastY) * 0.005;
+        rotRef.current.tx = THREE.MathUtils.clamp(rotRef.current.tx, -0.6, 0.6);
         lastX = event.clientX;
+        lastY = event.clientY;
       } else down = false;
     };
     renderer.domElement.addEventListener("pointerdown", pointer);
     renderer.domElement.addEventListener("pointermove", pointer);
     renderer.domElement.addEventListener("pointerup", pointer);
 
-    // Animation loop
     const animate = () => {
       frameRef.current = requestAnimationFrame(animate);
+      const r = rotRef.current;
+      r.y += (r.ty - r.y) * 0.12;
+      r.x += (r.tx - r.x) * 0.12;
+      if (groupRef.current) {
+        groupRef.current.rotation.y = r.y;
+        groupRef.current.rotation.x = r.x;
+      }
       renderer.render(scene, camera);
     };
     animate();
 
-    // Resize
     const resize = () => {
       if (!element.clientWidth || !cameraRef.current || !rendererRef.current) return;
       cameraRef.current.aspect = element.clientWidth / Math.max(1, element.clientHeight);
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(element.clientWidth, element.clientHeight);
+      fitCamera();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -388,12 +402,13 @@ export default function ArmorModeler() {
       groupRef.current = null;
       stageRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Rebuild armor when state changes
   useEffect(() => {
     buildArmor(state);
-  }, [state, buildArmor]);
+    fitCamera();
+  }, [state, buildArmor, fitCamera]);
 
   const applyPreset = (preset: ArmorPreset) => {
     setState({ ...state, preset, shell: preset.shell, plate: preset.plate, dark: preset.dark, energy: preset.energy });
@@ -404,7 +419,7 @@ export default function ArmorModeler() {
     const preset = PRESETS[Math.floor(Math.random() * PRESETS.length)];
     const jitter = (c: string) => {
       const color = new THREE.Color(c);
-      color.offsetHSL((Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.1);
+      color.offsetHSL((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08);
       return `#${color.getHexString()}`;
     };
     setTimeout(() => {
@@ -430,7 +445,6 @@ export default function ArmorModeler() {
       exportScene.add(exportGroup);
       exportScene.add(exportStage);
 
-      // Temporarily point refs at export scene for buildArmor
       const savedScene = sceneRef.current;
       const savedGroup = groupRef.current;
       const savedStage = stageRef.current;
@@ -440,7 +454,6 @@ export default function ArmorModeler() {
 
       buildArmor(state);
 
-      // Restore refs
       sceneRef.current = savedScene;
       groupRef.current = savedGroup;
       stageRef.current = savedStage;
@@ -467,9 +480,7 @@ export default function ArmorModeler() {
     <div className="armor-modeler">
       <div className="armor-viewport">
         <div ref={host} style={{ width: "100%", height: "100%" }} />
-        <div className="armor-mark">
-          {state.preset.name}
-        </div>
+        <div className="armor-mark">{state.preset.name}</div>
         <div className="armor-drag">DRAG TO ROTATE</div>
         <div className="armor-toolbar">
           <button className="toolbar-btn" onClick={randomize} disabled={generating} title="Generate new armor variant">
