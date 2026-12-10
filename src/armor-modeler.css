@@ -1,6 +1,6 @@
 .armor-modeler {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: 1fr 300px;
   gap: 0;
   height: 100%;
   min-height: 0;
@@ -30,14 +30,6 @@
   font: 10px 'Share Tech Mono', monospace;
   letter-spacing: 1px;
   text-transform: uppercase;
-}
-
-.armor-mark span {
-  display: block;
-  margin-top: 2px;
-  color: #7892a0;
-  font-size: 8px;
-  letter-spacing: 0.6px;
 }
 
 .armor-drag {
@@ -102,7 +94,7 @@
   font: 8px 'Share Tech Mono', monospace;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  animation: fadeInOut 1.8s ease both;
+  animation: fadeInOut 1.5s ease both;
 }
 
 @keyframes fadeInOut {
@@ -111,7 +103,7 @@
 }
 
 .armor-controls {
-  width: 340px;
+  width: 300px;
   height: 100%;
   min-height: 0;
   overflow-y: auto;
@@ -149,10 +141,10 @@
   margin-left: 4px;
 }
 
-.preset-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .preset-btn {
@@ -201,13 +193,6 @@
   text-overflow: ellipsis;
 }
 
-.preset-era {
-  color: #7892a0;
-  font: 7px 'Share Tech Mono', monospace;
-  letter-spacing: 0.4px;
-  margin-top: 2px;
-}
-
 .color-row {
   display: flex;
   gap: 8px;
@@ -254,25 +239,6 @@
   accent-color: #22d3ee;
 }
 
-.slider-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.slider-row input[type="range"] {
-  flex: 1;
-  accent-color: #22d3ee;
-}
-
-.slider-val {
-  color: #7892a0;
-  font: 8px 'Share Tech Mono', monospace;
-  letter-spacing: 0.5px;
-  min-width: 34px;
-  text-align: right;
-}
-
 .control-footer {
   margin-top: 4px;
   display: flex;
@@ -295,6 +261,13 @@
   border-color: #59e5f4;
   background: #0d2533;
   color: #d4fbff;
+}
+
+.save-build:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: #3a4a55;
+  color: #6b7a85;
 }
 
 .save-build.secondary {

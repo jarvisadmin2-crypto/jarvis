@@ -2,101 +2,24 @@ import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { Save, RefreshCw, Download, Play } from "lucide-react";
+import { Play, Download, Save } from "lucide-react";
 
 type ArmorPreset = {
   id: string;
   name: string;
-  era: string;
   shell: string;
   plate: string;
   dark: string;
   energy: string;
-  scale: number;
-  hulkbuster: boolean;
-  stealth: boolean;
-  nanotech: boolean;
 };
 
 const PRESETS: ArmorPreset[] = [
-  {
-    id: "MK-III",
-    name: "MK-III · CLASSIC RED & GOLD",
-    era: "2008 · MOVIE",
-    shell: "#b52e3d",
-    plate: "#dfaa56",
-    dark: "#0f1720",
-    energy: "#22d3ee",
-    scale: 1,
-    hulkbuster: false,
-    stealth: false,
-    nanotech: false,
-  },
-  {
-    id: "HULKBUSTER",
-    name: "MK-XLIV · HULKBUSTER",
-    era: "2015 · MOVIE",
-    shell: "#c41e3a",
-    plate: "#f5c542",
-    dark: "#111827",
-    energy: "#38bdf8",
-    scale: 1.85,
-    hulkbuster: true,
-    stealth: false,
-    nanotech: false,
-  },
-  {
-    id: "WAR-MACHINE",
-    name: "WAR MACHINE · MK-II",
-    era: "2010 · MOVIE",
-    shell: "#1e3a8a",
-    plate: "#b91c1c",
-    dark: "#0f172a",
-    energy: "#fbbf24",
-    scale: 1,
-    hulkbuster: false,
-    stealth: false,
-    nanotech: false,
-  },
-  {
-    id: "STEALTH",
-    name: "STEALTH SUIT · MK-42",
-    era: "2013 · MOVIE",
-    shell: "#0f172a",
-    plate: "#334155",
-    dark: "#020617",
-    energy: "#22d3ee",
-    scale: 1,
-    hulkbuster: false,
-    stealth: true,
-    nanotech: false,
-  },
-  {
-    id: "NANOTECH",
-    name: "MK-LXXXV · NANOTECH",
-    era: "2019 · MOVIE",
-    shell: "#b52e3d",
-    plate: "#fbbf24",
-    dark: "#0f1720",
-    energy: "#38bdf8",
-    scale: 1,
-    hulkbuster: false,
-    stealth: false,
-    nanotech: true,
-  },
-  {
-    id: "DRAGON",
-    name: "DRAGON SLAYER · COMICS",
-    era: "1990 · COMICS",
-    shell: "#7f1d1d",
-    plate: "#b45309",
-    dark: "#020617",
-    energy: "#f59e0b",
-    scale: 1,
-    hulkbuster: false,
-    stealth: false,
-    nanotech: false,
-  },
+  { id: "MK-III", name: "MK-III · CLASSIC RED & GOLD", shell: "#b52e3d", plate: "#dfaa56", dark: "#0f1720", energy: "#22d3ee" },
+  { id: "HULKBUSTER", name: "MK-XLIV · HULKBUSTER", shell: "#c41e3a", plate: "#f5c542", dark: "#111827", energy: "#38bdf8" },
+  { id: "WAR-MACHINE", name: "WAR MACHINE · MK-II", shell: "#1e3a8a", plate: "#b91c1c", dark: "#0f172a", energy: "#fbbf24" },
+  { id: "STEALTH", name: "STEALTH SUIT · MK-42", shell: "#0f172a", plate: "#334155", dark: "#020617", energy: "#22d3ee" },
+  { id: "NANOTECH", name: "MK-LXXXV · NANOTECH", shell: "#b52e3d", plate: "#fbbf24", dark: "#0f1720", energy: "#38bdf8" },
+  { id: "DRAGON", name: "DRAGON SLAYER · COMICS", shell: "#7f1d1d", plate: "#b45309", dark: "#020617", energy: "#f59e0b" },
 ];
 
 type BuildState = {
@@ -105,12 +28,8 @@ type BuildState = {
   plate: string;
   dark: string;
   energy: string;
-  scale: number;
-  weathering: number;
-  detail: number;
-  showReactor: boolean;
-  showThrusters: boolean;
-  showPanelLines: boolean;
+  reactor: boolean;
+  thrusters: boolean;
 };
 
 const DEFAULT_STATE: BuildState = {
@@ -119,12 +38,8 @@ const DEFAULT_STATE: BuildState = {
   plate: PRESETS[0].plate,
   dark: PRESETS[0].dark,
   energy: PRESETS[0].energy,
-  scale: PRESETS[0].scale,
-  weathering: 0.15,
-  detail: 1,
-  showReactor: true,
-  showThrusters: true,
-  showPanelLines: true,
+  reactor: true,
+  thrusters: true,
 };
 
 export default function ArmorModeler() {
@@ -134,97 +49,50 @@ export default function ArmorModeler() {
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
 
-  const colors = useMemo(
-    () => [state.shell, state.plate, state.dark, state.energy],
-    [state.shell, state.plate, state.dark, state.energy]
-  );
+  const colors = useMemo(() => [state.shell, state.plate, state.dark, state.energy], [state.shell, state.plate, state.dark, state.energy]);
 
   const buildArmor = useCallback(
-    (scene: THREE.Scene, group: THREE.Group, stage: THREE.Group, s: BuildState) => {
+    (scene: THREE.Scene, group: THREE.Group, stage: THREE.Group, s: BuildState, seed: number) => {
       const [shellC, plateC, darkC, energyC] = colors;
-      const shell = new THREE.MeshPhysicalMaterial({
-        color: shellC,
-        metalness: 0.45,
-        roughness: 0.3,
-        clearcoat: 0.6,
-        clearcoatRoughness: 0.25,
-      });
+      const shell = new THREE.MeshPhysicalMaterial({ color: shellC, metalness: 0.45, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25 });
       const backShell = shell.clone();
       backShell.side = THREE.DoubleSide;
-      const gold = new THREE.MeshPhysicalMaterial({
-        color: plateC,
-        metalness: 0.5,
-        roughness: 0.28,
-        clearcoat: 0.55,
-        clearcoatRoughness: 0.25,
-      });
+      const gold = new THREE.MeshPhysicalMaterial({ color: plateC, metalness: 0.5, roughness: 0.28, clearcoat: 0.55, clearcoatRoughness: 0.25 });
       const dark = new THREE.MeshStandardMaterial({ color: darkC, metalness: 0.7, roughness: 0.35 });
       const edge = new THREE.MeshStandardMaterial({ color: "#4a1a20", metalness: 0.75, roughness: 0.3 });
       const reactor = new THREE.MeshBasicMaterial({ color: energyC });
       const glow = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
 
-      const add = (
-        geometry: THREE.BufferGeometry,
-        material: THREE.Material,
-        position: [number, number, number],
-        rotation?: [number, number, number],
-        scale?: [number, number, number]
-      ) => {
+      const add = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], rotation?: [number, number, number]) => {
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(...position);
         if (rotation) mesh.rotation.set(...rotation);
-        if (scale) mesh.scale.set(...scale);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         group.add(mesh);
         return mesh;
       };
-      const sphere = (
-        radius: number,
-        material: THREE.Material,
-        position: [number, number, number],
-        scale: [number, number, number] = [1, 1, 1]
-      ) => {
+      const sphere = (radius: number, material: THREE.Material, position: [number, number, number], scale: [number, number, number] = [1, 1, 1]) => {
         const mesh = add(new THREE.SphereGeometry(radius, 32, 24), material, position);
         mesh.scale.set(...scale);
         return mesh;
       };
-      const capsule = (
-        radius: number,
-        length: number,
-        material: THREE.Material,
-        position: [number, number, number],
-        rotation: [number, number, number] = [0, 0, 0]
-      ) => add(new THREE.CapsuleGeometry(radius, length, 6, 16), material, position, rotation);
-      const plate = (
-        points: [number, number][],
-        material: THREE.Material,
-        z: number,
-        depth = 0.08
-      ) => {
+      const capsule = (radius: number, length: number, material: THREE.Material, position: [number, number, number], rotation: [number, number, number] = [0, 0, 0]) =>
+        add(new THREE.CapsuleGeometry(radius, length, 6, 16), material, position, rotation);
+      const plate = (points: [number, number][], material: THREE.Material, z: number, depth = 0.08) => {
         const shape = new THREE.Shape();
         shape.moveTo(points[0][0], points[0][1]);
         points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
         shape.closePath();
-        const geometry = new THREE.ExtrudeGeometry(shape, {
-          depth,
-          bevelEnabled: true,
-          bevelSegments: 3,
-          steps: 1,
-          bevelSize: 0.025,
-          bevelThickness: 0.025,
-        });
+        const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.025, bevelThickness: 0.025 });
         return add(geometry, material, [0, 0, z]);
       };
 
-      const hulk = s.hulkbuster;
+      const hulk = s.preset.id === "HULKBUSTER";
       const mult = hulk ? 2.2 : 1;
-      const baseScale = s.scale * mult;
-
-      group.scale.setScalar(baseScale);
+      group.scale.setScalar(mult);
       group.position.y = hulk ? -0.45 : -0.28;
 
-      // Halo ring and floor
       const halo = new THREE.Mesh(
         new THREE.TorusGeometry(1.68, 0.012, 8, 120),
         new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.45 })
@@ -240,7 +108,6 @@ export default function ArmorModeler() {
       floor.rotation.x = -Math.PI / 2;
       stage.add(floor);
 
-      // Inner frame and torso
       capsule(0.2, 0.7, dark, [0, 0.53, 0]);
       add(new THREE.CylinderGeometry(0.24, 0.2, 0.18, 32), edge, [0, 0.12, 0]);
       plate(
@@ -272,10 +139,9 @@ export default function ArmorModeler() {
         0.09
       );
 
-      // Chest plates and arc reactor
       plate([[-0.29, 1.22], [-0.13, 1.3], [-0.14, 1.06], [-0.23, 0.95], [-0.34, 1.08]], gold, 0.25, 0.055);
       plate([[0.29, 1.22], [0.13, 1.3], [0.14, 1.06], [0.23, 0.95], [0.34, 1.08]], gold, 0.25, 0.055);
-      if (s.showReactor) {
+      if (s.reactor) {
         const reactorShape = new THREE.Shape();
         reactorShape.moveTo(-0.135, 0.12);
         reactorShape.lineTo(0.135, 0.12);
@@ -301,7 +167,6 @@ export default function ArmorModeler() {
         group.add(reactorLight);
       }
 
-      // Helmet
       sphere(0.225, shell, [0, 1.56, 0.015], [0.91, 1.12, 0.84]);
       plate(
         [[-0.19, 1.68], [-0.16, 1.76], [0.16, 1.76], [0.19, 1.68], [0.16, 1.48], [0.1, 1.38], [-0.1, 1.38], [-0.16, 1.48]],
@@ -324,9 +189,7 @@ export default function ArmorModeler() {
         add(new THREE.CylinderGeometry(0.19, 0.2, 0.1, 32), edge, [side * 0.2, 1.53, -0.01], [0, 0, Math.PI / 2]);
       }
 
-      // Arms and legs (both sides)
       for (const side of [-1, 1]) {
-        // Shoulders
         sphere(0.19, shell, [side * 0.4, 1.17, 0], [1.25, 0.95, 1.05]);
         plate(
           [[side * 0.28, 1.28], [side * 0.43, 1.38], [side * 0.57, 1.27], [side * 0.53, 1.12], [side * 0.38, 1.08]],
@@ -353,7 +216,6 @@ export default function ArmorModeler() {
         sphere(0.105, shell, [side * 0.55, 0.29, 0.04], [1, 0.82, 0.8]);
         add(new THREE.BoxGeometry(0.15, 0.06, 0.19), edge, [side * 0.55, 0.24, 0.04]);
 
-        // Legs
         capsule(0.11, 0.25, dark, [side * 0.14, -0.08, 0]);
         plate(
           [[side * 0.06, 0.12], [side * 0.21, 0.13], [side * 0.25, -0.13], [side * 0.17, -0.29], [side * 0.06, -0.22]],
@@ -383,8 +245,7 @@ export default function ArmorModeler() {
         add(new THREE.BoxGeometry(0.22, 0.12, 0.32), dark, [side * 0.14, -0.81, 0.05]);
         add(new THREE.BoxGeometry(0.21, 0.035, 0.31), gold, [side * 0.14, -0.745, 0.08]);
 
-        if (s.showThrusters) {
-          // Boot thrusters
+        if (s.thrusters) {
           add(new THREE.CylinderGeometry(0.07, 0.05, 0.16, 16), dark, [side * 0.14, -1.02, 0.02], [Math.PI / 2, 0, 0]);
           add(new THREE.RingGeometry(0.045, 0.075, 16), reactor, [side * 0.14, -1.02, 0.18], [Math.PI / 2, 0, 0]);
         }
@@ -443,7 +304,13 @@ export default function ArmorModeler() {
     const stage = new THREE.Group();
     scene.add(stage);
 
-    buildArmor(scene, group, stage, state);
+    let seed = 0;
+    const render = () => {
+      while (group.children.length) group.remove(group.children[0]);
+      while (stage.children.length) stage.remove(stage.children[0]);
+      buildArmor(scene, group, stage, state, seed);
+    };
+    render();
 
     let down = false;
     let lastX = 0;
@@ -500,19 +367,7 @@ export default function ArmorModeler() {
   }, [state, buildArmor]);
 
   const applyPreset = (preset: ArmorPreset) => {
-    setState({
-      preset,
-      shell: preset.shell,
-      plate: preset.plate,
-      dark: preset.dark,
-      energy: preset.energy,
-      scale: preset.scale,
-      weathering: 0.15,
-      detail: 1,
-      showReactor: true,
-      showThrusters: true,
-      showPanelLines: true,
-    });
+    setState({ ...state, preset, shell: preset.shell, plate: preset.plate, dark: preset.dark, energy: preset.energy });
   };
 
   const randomize = () => {
@@ -520,7 +375,7 @@ export default function ArmorModeler() {
     const preset = PRESETS[Math.floor(Math.random() * PRESETS.length)];
     const jitter = (c: string) => {
       const color = new THREE.Color(c);
-      color.offsetHSL((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.1);
+      color.offsetHSL((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.15);
       return `#${color.getHexString()}`;
     };
     setTimeout(() => {
@@ -530,29 +385,22 @@ export default function ArmorModeler() {
         plate: jitter(preset.plate),
         dark: jitter(preset.dark),
         energy: jitter(preset.energy),
-        scale: preset.scale * (0.9 + Math.random() * 0.2),
-        weathering: Math.random() * 0.4,
-        detail: 0.7 + Math.random() * 0.6,
-        showReactor: Math.random() > 0.1,
-        showThrusters: Math.random() > 0.1,
-        showPanelLines: Math.random() > 0.15,
+        reactor: Math.random() > 0.1,
+        thrusters: Math.random() > 0.1,
       });
       setGenerating(false);
-    }, 400);
+    }, 300);
   };
 
   const exportGLB = async () => {
     setExporting(true);
     try {
-      const element = host.current;
-      if (!element) return;
-      // Rebuild a clean scene for export
       const exportScene = new THREE.Scene();
       const exportGroup = new THREE.Group();
       const exportStage = new THREE.Group();
       exportScene.add(exportGroup);
       exportScene.add(exportStage);
-      buildArmor(exportScene, exportGroup, exportStage, state);
+      buildArmor(exportScene, exportGroup, exportStage, state, 0);
 
       const exporter = new GLTFExporter();
       const gltf = await exporter.parseAsync(exportScene);
@@ -564,9 +412,9 @@ export default function ArmorModeler() {
       link.click();
       URL.revokeObjectURL(url);
       setExported(true);
-      setTimeout(() => setExported(false), 1800);
+      setTimeout(() => setExported(false), 1500);
     } catch {
-      // export failed silently
+      // export failed
     } finally {
       setExporting(false);
     }
@@ -577,12 +425,12 @@ export default function ArmorModeler() {
       <div className="armor-viewport">
         <div ref={host} />
         <div className="armor-mark">
-          {state.preset.name} <span>· {state.preset.era}</span>
+          {state.preset.name}
         </div>
         <div className="armor-drag">DRAG TO ROTATE</div>
         <div className="armor-toolbar">
-          <button className="toolbar-btn" onClick={randomize} disabled={generating} title="Generate variant">
-            {generating ? <RefreshCw size={14} className="spin" /> : <Play size={14} />}
+          <button className="toolbar-btn" onClick={randomize} disabled={generating} title="Generate new armor">
+            {generating ? <Play size={14} className="spin" /> : <Play size={14} />}
             <span>GENERATE</span>
           </button>
           <button className="toolbar-btn" onClick={exportGLB} disabled={exporting} title="Export GLB">
@@ -595,20 +443,18 @@ export default function ArmorModeler() {
 
       <div className="armor-controls">
         <div className="control-group">
-          <div className="control-label">ARMOUR PRESETS</div>
-          <div className="preset-grid">
+          <div className="control-label">ARMOUR PRESET</div>
+          <div className="preset-list">
             {PRESETS.map((p) => (
               <button
                 key={p.id}
                 className={`preset-btn ${state.preset.id === p.id ? "active" : ""}`}
                 onClick={() => applyPreset(p)}
-                title={p.name}
               >
                 <div className="preset-swatch" style={{ background: p.shell }} />
                 <div className="preset-swatch" style={{ background: p.plate }} />
                 <div className="preset-info">
                   <div className="preset-name">{p.name}</div>
-                  <div className="preset-era">{p.era}</div>
                 </div>
               </button>
             ))}
@@ -631,63 +477,25 @@ export default function ArmorModeler() {
             <label className="toggle">
               <input
                 type="checkbox"
-                checked={state.showReactor}
-                onChange={(e) => setState({ ...state, showReactor: e.target.checked })}
+                checked={state.reactor}
+                onChange={(e) => setState({ ...state, reactor: e.target.checked })}
               />
               ARC REACTOR
             </label>
             <label className="toggle">
               <input
                 type="checkbox"
-                checked={state.showThrusters}
-                onChange={(e) => setState({ ...state, showThrusters: e.target.checked })}
+                checked={state.thrusters}
+                onChange={(e) => setState({ ...state, thrusters: e.target.checked })}
               />
               THRUSTERS
             </label>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={state.showPanelLines}
-                onChange={(e) => setState({ ...state, showPanelLines: e.target.checked })}
-              />
-              PANEL LINES
-            </label>
-          </div>
-        </div>
-
-        <div className="control-group">
-          <div className="control-label">SCALE <span>SUIT SIZE</span></div>
-          <div className="slider-row">
-            <input
-              type="range"
-              min="0.6"
-              max="2.4"
-              step="0.1"
-              value={state.scale}
-              onChange={(e) => setState({ ...state, scale: parseFloat(e.target.value) })}
-            />
-            <span className="slider-val">{state.scale.toFixed(1)}×</span>
-          </div>
-        </div>
-
-        <div className="control-group">
-          <div className="control-label">WEATHERING <span>BATTLE DAMAGE</span></div>
-          <div className="slider-row">
-            <input
-              type="range"
-              min="0"
-              max="0.6"
-              step="0.05"
-              value={state.weathering}
-              onChange={(e) => setState({ ...state, weathering: parseFloat(e.target.value) })}
-            />
-            <span className="slider-val">{Math.round(state.weathering * 100)}%</span>
           </div>
         </div>
 
         <div className="control-footer">
-          <button className="save-build" onClick={() => localStorage.setItem("jarvis-armor-build", JSON.stringify(state))}>
-            SAVE BUILD
+          <button className="save-build" onClick={randomize} disabled={generating}>
+            {generating ? "GENERATING…" : "GENERATE NEW ARMOR"}
           </button>
           <button className="save-build secondary" onClick={() => applyPreset(PRESETS[0])}>
             RESET TO MK-III
