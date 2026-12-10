@@ -1,0 +1,320 @@
+.armor-modeler {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.armor-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #07111b;
+  overflow: hidden;
+}
+
+.armor-viewport > div[ref] {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.armor-mark {
+  position: absolute;
+  left: 20px;
+  bottom: 34px;
+  z-index: 4;
+  color: #8ce8f4;
+  font: 10px 'Share Tech Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.armor-mark span {
+  display: block;
+  margin-top: 2px;
+  color: #7892a0;
+  font-size: 8px;
+  letter-spacing: 0.6px;
+}
+
+.armor-drag {
+  position: absolute;
+  right: 20px;
+  bottom: 34px;
+  z-index: 4;
+  color: #7892a0;
+  font: 9px 'Share Tech Mono', monospace;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.armor-toolbar {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #27748a;
+  background: #081722;
+  color: #8ce8f4;
+  padding: 8px 10px;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.toolbar-btn:hover {
+  border-color: #59e5f4;
+  background: #0d2533;
+  color: #d4fbff;
+}
+
+.toolbar-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: #3a4a55;
+  color: #6b7a85;
+}
+
+.toolbar-btn .spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.exported {
+  color: #22d3ee;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  animation: fadeInOut 1.8s ease both;
+}
+
+@keyframes fadeInOut {
+  0%, 100% { opacity: 0; }
+  40%, 60% { opacity: 1; }
+}
+
+.armor-controls {
+  width: 340px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid #173849;
+  background: #091823;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  border: 1px solid #173849;
+  background: #07111b;
+  padding: 10px;
+}
+
+.control-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #77e6f2;
+  font: 9px 'Share Tech Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.control-label span {
+  color: #7892a0;
+  font-size: 8px;
+  letter-spacing: 0.6px;
+  margin-left: 4px;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.preset-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #27748a;
+  background: #081722;
+  color: #c7d6e0;
+  padding: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.preset-btn:hover {
+  border-color: #59e5f4;
+  background: #0d2533;
+  color: #d4fbff;
+}
+
+.preset-btn.active {
+  border-color: #22d3ee;
+  background: #0b2430;
+  color: #ffffff;
+}
+
+.preset-swatch {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #000;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.preset-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.preset-name {
+  color: inherit;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preset-era {
+  color: #7892a0;
+  font: 7px 'Share Tech Mono', monospace;
+  letter-spacing: 0.4px;
+  margin-top: 2px;
+}
+
+.color-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.color-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c7d6e0;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+
+.color-row input {
+  width: 24px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.toggle-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c7d6e0;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #22d3ee;
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider-row input[type="range"] {
+  flex: 1;
+  accent-color: #22d3ee;
+}
+
+.slider-val {
+  color: #7892a0;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: 0.5px;
+  min-width: 34px;
+  text-align: right;
+}
+
+.control-footer {
+  margin-top: 4px;
+  display: flex;
+  gap: 8px;
+}
+
+.save-build {
+  flex: 1;
+  border: 1px solid #27748a;
+  background: #081722;
+  color: #8ce8f4;
+  padding: 8px 10px;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.save-build:hover {
+  border-color: #59e5f4;
+  background: #0d2533;
+  color: #d4fbff;
+}
+
+.save-build.secondary {
+  border-color: #4a4a4a;
+  color: #9aa7b2;
+}
+
+.save-build.secondary:hover {
+  border-color: #c7d6e0;
+  color: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .armor-modeler {
+    grid-template-columns: 1fr;
+  }
+  .armor-controls {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid #173849;
+    max-height: 42vh;
+  }
+}
