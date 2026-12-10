@@ -1,6 +1,6 @@
 .voice-profile {
   position: fixed;
-  right: 20px;
+  left: 20px;
   bottom: 46px;
   z-index: 20;
   font-family: 'Share Tech Mono', monospace;
@@ -79,6 +79,27 @@
   color: #c9dce3;
 }
 
+.voice-tuning {
+  display: grid;
+  grid-template-columns: 64px 1fr 34px;
+  gap: 8px;
+  align-items: center;
+  margin-top: 11px;
+  color: #8ba8b5;
+  font: 9px 'Share Tech Mono', monospace;
+}
+
+.voice-tuning input {
+  width: 100%;
+  accent-color: #25c7dd;
+}
+
+.voice-tuning b {
+  color: #aad5df;
+  font-weight: 400;
+  text-align: right;
+}
+
 .voice-profile-panel > p {
   color: #b9cbd2;
   font-size: 11px;
@@ -118,7 +139,7 @@
 
 @media (max-width: 760px) {
   .voice-profile {
-    right: 12px;
+    left: 12px;
     bottom: 45px;
   }
 

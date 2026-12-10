@@ -27,22 +27,28 @@ export default function ArmorIllustration({ mark }: Props) {
     >
       <defs>
         <linearGradient id="armor-crimson" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ff684f" />
-          <stop offset=".3" stopColor="#e52b40" />
-          <stop offset=".68" stopColor="#9d1029" />
-          <stop offset="1" stopColor="#e64345" />
+          <stop offset="0" stopColor="#fa5946" />
+          <stop offset=".28" stopColor="#cb1933" />
+          <stop offset=".68" stopColor="#650e22" />
+          <stop offset="1" stopColor="#dc3942" />
         </linearGradient>
         <linearGradient id="armor-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#fff1a0" />
-          <stop offset=".34" stopColor="#e8b54d" />
-          <stop offset=".72" stopColor="#a56b26" />
-          <stop offset="1" stopColor="#ffe17a" />
+          <stop offset="0" stopColor="#fff0b4" />
+          <stop offset=".32" stopColor="#dca747" />
+          <stop offset=".7" stopColor="#79501f" />
+          <stop offset="1" stopColor="#efc66a" />
         </linearGradient>
         <filter id="arc-glow" x="-100%" y="-100%" width="300%" height="300%">
           <feGaussianBlur stdDeviation="5" result="blur" />
           <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
       </defs>
+      <g className="armor-blueprint" aria-hidden="true">
+        <circle cx="220" cy="340" r="202" fill="none" stroke="#21485a" strokeWidth="1" strokeDasharray="2 9" opacity=".58" />
+        <circle cx="220" cy="340" r="188" fill="none" stroke="#163243" strokeWidth="1" opacity=".55" />
+        <path d="M220 122v31m0 374v28M48 340h34m276 0h34M98 218l22 22m200 200 22 22M98 462l22-22m200-200 22-22" fill="none" stroke="#2a6275" strokeWidth="1" opacity=".48" />
+        <path d="M76 340h22m266 0h-22M220 150v18m0 344v-18" stroke="#30a9be" strokeWidth="2" opacity=".5" />
+      </g>
       <g className="armor-turn" style={{ transform: `perspective(900px) rotateY(${angle}deg)` }}>
         <ellipse cx="220" cy="558" rx="103" ry="12" fill="#07111b" />
         <path d="M182 438h76l-2 98-12 17h-27l-6-77h-7l-7 77h-27l-12-17z" fill="#171f2b" stroke="#081019" strokeWidth="8" />
@@ -64,10 +70,10 @@ export default function ArmorIllustration({ mark }: Props) {
         <path d="M185 389l35 11 35-11-8 34-27 14-27-14z" fill="url(#armor-gold)" stroke="#ffdc79" strokeWidth="4" />
         <path d="M197 429l23 8 23-8-5 13-18 8-18-8z" fill="#1a2632" stroke="#81909d" strokeWidth="3" />
 
-        <path d="M164 223l-41-13-28 25 6 45 37 19 29-28z" fill="#c51d34" stroke="#6a1526" strokeWidth="6" />
-        <path d="M132 218l-24 6-8 23 28 19 17-29z" fill="#f0b84f" stroke="#ffe18a" strokeWidth="3" />
-        <path d="M276 223l41-13 28 25-6 45-37 19-29-28z" fill="#c51d34" stroke="#6a1526" strokeWidth="6" />
-        <path d="M308 218l24 6 8 23-28 19-17-29z" fill="#f0b84f" stroke="#ffe18a" strokeWidth="3" />
+        <path d="M164 223l-41-13-28 25 6 45 37 19 29-28z" fill="url(#armor-crimson)" stroke="#6a1526" strokeWidth="6" />
+        <path d="M132 218l-24 6-8 23 28 19 17-29z" fill="url(#armor-gold)" stroke="#ffe18a" strokeWidth="3" />
+        <path d="M276 223l41-13 28 25-6 45-37 19-29-28z" fill="url(#armor-crimson)" stroke="#6a1526" strokeWidth="6" />
+        <path d="M308 218l24 6 8 23-28 19-17-29z" fill="url(#armor-gold)" stroke="#ffe18a" strokeWidth="3" />
 
         <path d="M107 267l33 7-3 78-25 20-20-15 1-60z" fill="#99152b" stroke="#5b1426" strokeWidth="5" />
         <path d="M333 267l-33 7 3 78 25 20 20-15-1-60z" fill="#99152b" stroke="#5b1426" strokeWidth="5" />
