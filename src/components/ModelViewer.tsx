@@ -4,7 +4,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 type Props = { armor?: boolean; mark?: string };
-const generatorUrl = "https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true";
+const generatorUrl = "https://huggingface.co/spaces/tencent/Hunyuan3D-2";
 
 export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -304,18 +304,29 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     {loadError && <div className="model-load-error">{loadError}</div>}
     {labOpen && <div className="model-lab-overlay">
       <header><div><b>AI MODEL LAB</b><span>HUNYUAN 3D · PUBLIC DEMO</span></div><button onClick={() => setLabOpen(false)}>CLOSE ×</button></header>
-      <iframe src={generatorUrl} title="Tencent Hunyuan 3D model generator" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads" referrerPolicy="no-referrer" />
-      <footer><label>IMPORT DOWNLOADED GLB<input type="file" accept=".glb,model/gltf-binary" onChange={(event) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-        if (!file.name.toLowerCase().endsWith(".glb")) {
-          setLoadError("Please choose an exported .glb model.");
-          return;
-        }
-        setUploadedModel(file);
-        setLoadError("");
-        setLabOpen(false);
-      }}/></label><a href={generatorUrl.replace("?embed=true", "")} target="_blank" rel="noreferrer">OPEN GENERATOR IN NEW TAB ↗</a><small>Generate and download a GLB in the public demo, then import it here. The provider handles prompts and images and may impose queues or limits.</small></footer>
+      <section className="model-lab-body">
+        <div className="model-lab-card">
+          <div className="model-lab-title">GENERATE A SUIT</div>
+          <div className="model-lab-desc">Open the free Hunyuan 3D generator, describe your armour, then download the exported .glb model.</div>
+          <a href={generatorUrl} target="_blank" rel="noreferrer noopener" className="model-lab-primary">OPEN GENERATOR IN NEW TAB ↗</a>
+        </div>
+        <div className="model-lab-card">
+          <div className="model-lab-title">IMPORT MODEL</div>
+          <div className="model-lab-desc">Choose a downloaded .glb file to view and rotate it in the armour viewer.</div>
+          <label className="model-lab-file">IMPORT DOWNLOADED GLB<input type="file" accept=".glb,model/gltf-binary" onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (!file.name.toLowerCase().endsWith(".glb")) {
+              setLoadError("Please choose an exported .glb model.");
+              return;
+            }
+            setUploadedModel(file);
+            setLoadError("");
+            setLabOpen(false);
+          }}/></label>
+        </div>
+      </section>
+      <footer className="model-lab-footer"><small>The provider handles generation and may impose queues or limits. Imported models are viewed locally in this app.</small></footer>
     </div>}
   </div>;
 }
