@@ -1,15 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 type Props = { armor?: boolean; mark?: string };
+const generatorUrl = "https://huggingface.co/spaces/tencent/Hunyuan3D-2?embed=true";
 
 export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const [labOpen, setLabOpen] = useState(false);
+  const [uploadedModel, setUploadedModel] = useState<File | null>(null);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     const element = host.current;
     if (!element) return;
+    const modelUrl = uploadedModel ? URL.createObjectURL(uploadedModel) : null;
+    let cancelled = false;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#07111b");
@@ -215,6 +222,24 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       }
     }
 
+    if (armor && modelUrl) {
+      new GLTFLoader().load(modelUrl, ({ scene: model }) => {
+        if (cancelled) return;
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        const scale = 2.65 / Math.max(size.x, size.y, size.z, .001);
+        model.scale.setScalar(scale);
+        model.position.set(-center.x * scale, -bounds.min.y * scale - .81, -center.z * scale);
+        group.visible = false;
+        group.add(model);
+        setLoadError("");
+      }, undefined, () => {
+        if (!cancelled) setLoadError("This GLB could not be loaded. Please try another exported model.");
+      });
+    }
+
     let down = false;
     let lastX = 0;
     const pointer = (event: PointerEvent) => {
@@ -245,6 +270,8 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     return () => {
+      cancelled = true;
+      if (modelUrl) URL.revokeObjectURL(modelUrl);
       cancelAnimationFrame(frame);
       observer.disconnect();
       renderer.domElement.removeEventListener("pointerdown", pointer);
@@ -264,7 +291,31 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       scene.environment?.dispose();
       element.removeChild(renderer.domElement);
     };
-  }, [armor, mark]);
+  }, [armor, mark, uploadedModel]);
 
-  return <div className={`model-view ${armor ? "armor-view" : ""}`}><div ref={host} /><span className="model-mark">{mark} / {armor ? "ARMOUR MODEL" : "INTERACTIVE MODEL"}</span><span className="model-drag">DRAG TO ROTATE</span></div>;
+  return <div className={`model-view ${armor ? "armor-view" : ""}`}>
+    <div ref={host}/>
+    <span className="model-mark">{mark} / {uploadedModel ? uploadedModel.name : armor ? "ARMOUR MODEL" : "INTERACTIVE MODEL"}</span>
+    <span className="model-drag">DRAG TO ROTATE</span>
+    {armor && <div className="model-actions">
+      {uploadedModel && <button onClick={() => setUploadedModel(null)}>RESTORE SUIT</button>}
+      <button onClick={() => setLabOpen(true)}>AI MODEL LAB</button>
+    </div>}
+    {loadError && <div className="model-load-error">{loadError}</div>}
+    {labOpen && <div className="model-lab-overlay">
+      <header><div><b>AI MODEL LAB</b><span>HUNYUAN 3D · PUBLIC DEMO</span></div><button onClick={() => setLabOpen(false)}>CLOSE ×</button></header>
+      <iframe src={generatorUrl} title="Tencent Hunyuan 3D model generator" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads" referrerPolicy="no-referrer" />
+      <footer><label>IMPORT DOWNLOADED GLB<input type="file" accept=".glb,model/gltf-binary" onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith(".glb")) {
+          setLoadError("Please choose an exported .glb model.");
+          return;
+        }
+        setUploadedModel(file);
+        setLoadError("");
+        setLabOpen(false);
+      }}/></label><a href={generatorUrl.replace("?embed=true", "")} target="_blank" rel="noreferrer">OPEN GENERATOR IN NEW TAB ↗</a><small>Generate and download a GLB in the public demo, then import it here. The provider handles prompts and images and may impose queues or limits.</small></footer>
+    </div>}
+  </div>;
 }

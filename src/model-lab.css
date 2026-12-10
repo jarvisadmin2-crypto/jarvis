@@ -1,0 +1,140 @@
+.model-actions {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+
+.model-actions button,
+.model-lab-overlay button,
+.model-lab-overlay a,
+.model-lab-overlay label {
+  border: 1px solid #27748a;
+  background: #081722;
+  color: #8ce8f4;
+  padding: 8px 10px;
+  font: 9px 'Share Tech Mono', monospace;
+  letter-spacing: .6px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.model-actions button:hover,
+.model-lab-overlay button:hover,
+.model-lab-overlay a:hover,
+.model-lab-overlay label:hover {
+  border-color: #59e5f4;
+  background: #0d2533;
+  color: #d4fbff;
+}
+
+.model-lab-overlay {
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid #28788c;
+  background: #07111b;
+  box-shadow: 0 14px 40px #000b;
+}
+
+.model-lab-overlay > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-bottom: 1px solid #173849;
+  background: #091823;
+}
+
+.model-lab-overlay > header b,
+.model-lab-overlay > header span {
+  display: block;
+}
+
+.model-lab-overlay > header b {
+  color: #77e6f2;
+  font: 10px 'Share Tech Mono', monospace;
+  letter-spacing: 1px;
+}
+
+.model-lab-overlay > header span {
+  margin-top: 4px;
+  color: #7892a0;
+  font: 8px 'Share Tech Mono', monospace;
+  letter-spacing: .8px;
+}
+
+.model-lab-overlay iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: #111820;
+}
+
+.model-lab-overlay > footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 10px;
+  border-top: 1px solid #173849;
+  background: #091823;
+}
+
+.model-lab-overlay footer label {
+  display: inline-flex;
+}
+
+.model-lab-overlay footer input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.model-lab-overlay footer small {
+  width: 100%;
+  color: #7792a1;
+  font: 8px 'Share Tech Mono', monospace;
+  line-height: 1.5;
+}
+
+.model-load-error {
+  position: absolute;
+  left: 12px;
+  bottom: 28px;
+  z-index: 4;
+  max-width: 75%;
+  padding: 7px 9px;
+  border: 1px solid #a44a59;
+  background: #24121beF;
+  color: #ffc2c9;
+  font: 9px 'Share Tech Mono', monospace;
+}
+
+@media (max-width: 600px) {
+  .model-actions {
+    top: 14px;
+    right: 14px;
+  }
+
+  .model-actions button {
+    padding: 7px;
+    font-size: 8px;
+  }
+
+  .model-lab-overlay {
+    inset: 5px;
+  }
+
+  .model-lab-overlay > footer {
+    gap: 6px;
+  }
+}

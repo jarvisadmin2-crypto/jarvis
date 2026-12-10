@@ -4,5 +4,6 @@ import "./globals.css";
 import "./reactor.css";
 import "./console-polish.css";
 import "./console-controls.css";
+import "./model-lab.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
