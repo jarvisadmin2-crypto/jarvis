@@ -1,3 +1,15 @@
+.armoury-layout {
+  height: 100%;
+  min-height: 0;
+}
+
+.suit-detail {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .armor-modeler {
   display: grid;
   grid-template-columns: 1fr 300px;
@@ -10,12 +22,12 @@
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 0;
+  min-height: 420px;
   background: #07111b;
   overflow: hidden;
 }
 
-.armor-viewport > div[ref] {
+.armor-viewport > div {
   width: 100%;
   height: 100%;
   min-height: 0;

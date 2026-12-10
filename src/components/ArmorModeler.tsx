@@ -49,10 +49,27 @@ export default function ArmorModeler() {
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
 
+  // Three.js refs — created once, reused
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const groupRef = useRef<THREE.Group | null>(null);
+  const stageRef = useRef<THREE.Group | null>(null);
+  const frameRef = useRef<number>(0);
+
   const colors = useMemo(() => [state.shell, state.plate, state.dark, state.energy], [state.shell, state.plate, state.dark, state.energy]);
 
   const buildArmor = useCallback(
-    (scene: THREE.Scene, group: THREE.Group, stage: THREE.Group, s: BuildState) => {
+    (s: BuildState) => {
+      const scene = sceneRef.current;
+      const group = groupRef.current;
+      const stage = stageRef.current;
+      if (!scene || !group || !stage) return;
+
+      // Clear existing armor meshes
+      while (group.children.length) group.remove(group.children[0]);
+      while (stage.children.length) stage.remove(stage.children[0]);
+
       const [shellC, plateC, darkC, energyC] = colors;
       const shell = new THREE.MeshPhysicalMaterial({ color: shellC, metalness: 0.5, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.15 });
       const backShell = shell.clone();
@@ -195,7 +212,6 @@ export default function ArmorModeler() {
 
       // Arms and legs
       for (const side of [-1, 1]) {
-        // Shoulder
         sphere(0.21, shell, [side * 0.44, 1.22, 0], [1.3, 1, 1.1]);
         plateShape(
           [[side * 0.3, 1.34], [side * 0.46, 1.44], [side * 0.62, 1.32], [side * 0.58, 1.16], [side * 0.4, 1.12]],
@@ -222,7 +238,6 @@ export default function ArmorModeler() {
         sphere(0.115, shell, [side * 0.6, 0.3, 0.04], [1.1, 0.85, 0.85]);
         add(new THREE.BoxGeometry(0.17, 0.07, 0.21), edge, [side * 0.6, 0.25, 0.04]);
 
-        // Leg
         capsule(0.12, 0.28, dark, [side * 0.15, -0.06, 0]);
         plateShape(
           [[side * 0.07, 0.14], [side * 0.23, 0.15], [side * 0.27, -0.12], [side * 0.19, -0.28], [side * 0.07, -0.21]],
@@ -261,15 +276,19 @@ export default function ArmorModeler() {
     [colors]
   );
 
+  // Set up Three.js scene once
   useEffect(() => {
     const element = host.current;
     if (!element) return;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#07111b");
+    sceneRef.current = scene;
+
     const camera = new THREE.PerspectiveCamera(36, element.clientWidth / Math.max(1, element.clientHeight), 0.1, 100);
     camera.position.set(0.7, 0.15, 7);
     camera.lookAt(0, 0.15, 0);
+    cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -280,6 +299,7 @@ export default function ArmorModeler() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
@@ -310,11 +330,16 @@ export default function ArmorModeler() {
 
     const group = new THREE.Group();
     scene.add(group);
+    groupRef.current = group;
+
     const stage = new THREE.Group();
     scene.add(stage);
+    stageRef.current = stage;
 
-    buildArmor(scene, group, stage, state);
+    // Initial build
+    buildArmor(state);
 
+    // Interaction
     let down = false;
     let lastX = 0;
     const pointer = (event: PointerEvent) => {
@@ -323,7 +348,7 @@ export default function ArmorModeler() {
         lastX = event.clientX;
         renderer.domElement.setPointerCapture(event.pointerId);
       } else if (event.type === "pointermove" && down) {
-        group.rotation.y += (event.clientX - lastX) * 0.008;
+        if (groupRef.current) groupRef.current.rotation.y += (event.clientX - lastX) * 0.008;
         lastX = event.clientX;
       } else down = false;
     };
@@ -331,42 +356,43 @@ export default function ArmorModeler() {
     renderer.domElement.addEventListener("pointermove", pointer);
     renderer.domElement.addEventListener("pointerup", pointer);
 
-    let frame = 0;
+    // Animation loop
     const animate = () => {
-      frame = requestAnimationFrame(animate);
+      frameRef.current = requestAnimationFrame(animate);
       renderer.render(scene, camera);
     };
     animate();
 
+    // Resize
     const resize = () => {
-      if (!element.clientWidth) return;
-      camera.aspect = element.clientWidth / Math.max(1, element.clientHeight);
-      camera.updateProjectionMatrix();
-      renderer.setSize(element.clientWidth, element.clientHeight);
+      if (!element.clientWidth || !cameraRef.current || !rendererRef.current) return;
+      cameraRef.current.aspect = element.clientWidth / Math.max(1, element.clientHeight);
+      cameraRef.current.updateProjectionMatrix();
+      rendererRef.current.setSize(element.clientWidth, element.clientHeight);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
 
     return () => {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(frameRef.current);
       observer.disconnect();
       renderer.domElement.removeEventListener("pointerdown", pointer);
       renderer.domElement.removeEventListener("pointermove", pointer);
       renderer.domElement.removeEventListener("pointerup", pointer);
-      const geometries = new Set<THREE.BufferGeometry>();
-      const materials = new Set<THREE.Material>();
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          geometries.add(object.geometry);
-          (Array.isArray(object.material) ? object.material : [object.material]).forEach((material) => materials.add(material));
-        }
-      });
-      geometries.forEach((geometry) => geometry.dispose());
-      materials.forEach((material) => material.dispose());
       renderer.dispose();
       scene.environment?.dispose();
       element.removeChild(renderer.domElement);
+      sceneRef.current = null;
+      cameraRef.current = null;
+      rendererRef.current = null;
+      groupRef.current = null;
+      stageRef.current = null;
     };
+  }, []);
+
+  // Rebuild armor when state changes
+  useEffect(() => {
+    buildArmor(state);
   }, [state, buildArmor]);
 
   const applyPreset = (preset: ArmorPreset) => {
@@ -403,7 +429,21 @@ export default function ArmorModeler() {
       const exportStage = new THREE.Group();
       exportScene.add(exportGroup);
       exportScene.add(exportStage);
-      buildArmor(exportScene, exportGroup, exportStage, state);
+
+      // Temporarily point refs at export scene for buildArmor
+      const savedScene = sceneRef.current;
+      const savedGroup = groupRef.current;
+      const savedStage = stageRef.current;
+      sceneRef.current = exportScene;
+      groupRef.current = exportGroup;
+      stageRef.current = exportStage;
+
+      buildArmor(state);
+
+      // Restore refs
+      sceneRef.current = savedScene;
+      groupRef.current = savedGroup;
+      stageRef.current = savedStage;
 
       const exporter = new GLTFExporter();
       const gltf = await exporter.parseAsync(exportScene);
@@ -426,7 +466,7 @@ export default function ArmorModeler() {
   return (
     <div className="armor-modeler">
       <div className="armor-viewport">
-        <div ref={host} />
+        <div ref={host} style={{ width: "100%", height: "100%" }} />
         <div className="armor-mark">
           {state.preset.name}
         </div>
