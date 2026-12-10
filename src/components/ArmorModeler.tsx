@@ -151,7 +151,7 @@ export default function ArmorModeler() {
       const dragon = id === "DRAGON";
       const bulk = hulk ? 1.45 : war ? 1.15 : 1;
       const limbR = hulk ? 1.5 : war ? 1.2 : 1;
-      const sx = 1.18 * bulk;
+      const sx = 1.28 * bulk;
       const sz = 0.78 * bulk;
 
       // ---- Stage: shadow-catching floor disc + display ring ----
@@ -180,23 +180,29 @@ export default function ArmorModeler() {
         ],
         shell, 0, Math.PI * 2, sx, sz
       );
-      // Gold chest shell — upper chest only, red abs/waist stay visible below
+      // Red chest shell — upper chest only, gold abs stay visible below (MK-III scheme)
       lathe(
         [
           [0.315, 0.78], [0.335, 0.9], [0.365, 1.05], [0.38, 1.18], [0.365, 1.3], [0.33, 1.38],
         ],
-        plateDS, -1.35, 2.7, sx, sz
+        shellDS, -1.35, 2.7, sx, sz
       );
-      // Pectoral plates over the chest shell — wide, flat, hugging the chest curve
+      // Gold trim band where chest meets abs
+      lathe([[0.308, 0.72], [0.313, 0.76]], plateDS, -1.3, 2.6, sx, sz);
+      // Sculpted pectorals over the chest shell — wide, flat, hugging the chest curve
       for (const side of [-1, 1]) {
-        const pec = ball(group, 0.17, plate, [side * 0.175 * bulk, 1.13, 0.215 * bulk], [1.3, 0.62, 0.34]);
+        const pec = ball(group, 0.17, shell, [side * 0.175 * bulk, 1.13, 0.24 * bulk], [1.15, 0.62, 0.4]);
         pec.rotation.set(-0.15, side * -0.35, side * 0.05);
       }
-      // Dark segmented abs shell
+      // Gold trim line under the pecs
+      lathe([[0.368, 1.015], [0.372, 1.05]], plateDS, -1.2, 2.4, sx, sz);
+      // Gold segmented abs shell with dark groove rings
       lathe(
-        [[0.252, 0.44], [0.252, 0.56], [0.267, 0.66], [0.297, 0.76]],
-        dark, -1.2, 2.4, sx, sz
+        [[0.26, 0.44], [0.26, 0.56], [0.275, 0.66], [0.305, 0.76]],
+        plateDS, -1.45, 2.9, sx, sz
       );
+      lathe([[0.264, 0.545], [0.266, 0.575]], dark, -1.45, 2.9, sx, sz);
+      lathe([[0.278, 0.645], [0.28, 0.675]], dark, -1.45, 2.9, sx, sz);
       // Belt band hugging the waist + buckle
       lathe([[0.262, 0.32], [0.267, 0.36], [0.259, 0.4]], dark, 0, Math.PI * 2, sx, sz);
       add(new THREE.BoxGeometry(0.1, 0.05, 0.025), plate, [0, 0.36, 0.215 * bulk]);
@@ -231,36 +237,46 @@ export default function ArmorModeler() {
 
       // ---- HELMET (grouped, slight menacing downward tilt) ----
       const headG = new THREE.Group();
-      headG.position.set(0, 1.54, 0);
+      headG.position.set(0, 1.56, 0);
       headG.rotation.x = 0.08;
       group.add(headG);
-      // Cranium (centre local y = 0.18)
-      ball(headG, 0.25, shell, [0, 0.18, 0], [0.88, 1.05, 0.95]);
+      // Cranium (centre local y = 0.16) — smaller head for heroic proportions
+      ball(headG, 0.225, shell, [0, 0.16, 0], [0.88, 1.05, 0.95]);
       // Gold faceplate: spherical patch wrapping the front of the cranium
       const face = addTo(
         headG,
-        new THREE.SphereGeometry(0.263, 56, 40, Math.PI / 2 - 0.92, 1.84, 0.95, 1.5),
-        plateDS, [0, 0.18, 0]
+        new THREE.SphereGeometry(0.237, 56, 40, Math.PI / 2 - 0.92, 1.84, 0.95, 1.5),
+        plateDS, [0, 0.16, 0]
       );
       face.scale.set(0.88, 1.05, 0.95);
+      // Brow ridge — angled gold bar above the eyes
+      addTo(headG, new THREE.BoxGeometry(0.3, 0.045, 0.05), plate, [0, 0.27, 0.185], [0.35, 0, 0]);
+      // Cheek plates — angled gold panels framing the jaw
+      for (const side of [-1, 1]) {
+        const cheek = ball(headG, 0.1, plate, [side * 0.13, 0.1, 0.15], [0.75, 1.1, 0.55]);
+        cheek.rotation.set(0.1, side * -0.5, side * 0.15);
+      }
+      // Jaw plate + chin vent
+      ball(headG, 0.13, plate, [0, 0.02, 0.13], [1.05, 0.6, 0.6]);
+      addTo(headG, new THREE.BoxGeometry(0.07, 0.03, 0.02), edge, [0, 0.0, 0.2], [0.3, 0, 0]);
       // Eyes: angled glowing slits sitting proud of the faceplate surface
       for (const side of [-1, 1]) {
-        const eye = addTo(headG, new THREE.PlaneGeometry(0.09, 0.03), reactorMat, [side * 0.1, 0.24, 0.232], [-0.15, side * 0.5, side * 0.35]);
+        const eye = addTo(headG, new THREE.PlaneGeometry(0.085, 0.028), reactorMat, [side * 0.09, 0.215, 0.21], [-0.15, side * 0.5, side * 0.35]);
         eye.castShadow = false;
         // Ear discs
-        addTo(headG, new THREE.CylinderGeometry(0.06, 0.06, 0.035, 24), plate, [side * 0.225, 0.16, 0], [0, 0, Math.PI / 2]);
+        addTo(headG, new THREE.CylinderGeometry(0.055, 0.055, 0.035, 24), plate, [side * 0.2, 0.14, 0], [0, 0, Math.PI / 2]);
         // Jaw vents
-        addTo(headG, new THREE.BoxGeometry(0.02, 0.07, 0.05), edge, [side * 0.17, 0.05, 0.125], [0, side * 0.8, 0]);
+        addTo(headG, new THREE.BoxGeometry(0.02, 0.06, 0.045), edge, [side * 0.155, 0.04, 0.11], [0, side * 0.8, 0]);
       }
       // Nose ridge + mouth slit
-      addTo(headG, new THREE.BoxGeometry(0.03, 0.15, 0.02), plate, [0, 0.17, 0.245], [0.18, 0, 0]);
-      addTo(headG, new THREE.BoxGeometry(0.11, 0.018, 0.015), edge, [0, 0.045, 0.222], [-0.45, 0, 0]);
+      addTo(headG, new THREE.BoxGeometry(0.028, 0.13, 0.02), plate, [0, 0.15, 0.22], [0.18, 0, 0]);
+      addTo(headG, new THREE.BoxGeometry(0.1, 0.016, 0.015), edge, [0, 0.04, 0.2], [-0.45, 0, 0]);
       // Dragon Slayer: horns + centre fin
       if (dragon) {
         for (const side of [-1, 1]) {
-          addTo(headG, new THREE.ConeGeometry(0.042, 0.26, 16), plate, [side * 0.16, 0.42, -0.03], [-0.3, 0, side * -0.5]);
+          addTo(headG, new THREE.ConeGeometry(0.04, 0.24, 16), plate, [side * 0.145, 0.38, -0.03], [-0.3, 0, side * -0.5]);
         }
-        addTo(headG, new THREE.BoxGeometry(0.018, 0.14, 0.3), plate, [0, 0.44, -0.05], [0.3, 0, 0]);
+        addTo(headG, new THREE.BoxGeometry(0.018, 0.13, 0.27), plate, [0, 0.4, -0.05], [0.3, 0, 0]);
       }
 
       // ---- ARMS (shoulder pivot groups, slight outward tilt + elbow bend) ----
@@ -270,9 +286,11 @@ export default function ArmorModeler() {
         armG.rotation.z = side * 0.1;
         group.add(armG);
 
-        // Pauldron — flattened dome plate + gold trim ring
+        // Pauldron — layered plates: main dome + lower lappet + gold trim ring
         const dome = addTo(armG, new THREE.SphereGeometry(0.175 * bulk, 48, 32), shell, [side * 0.04, 0.03, 0]);
         dome.scale.set(1.25, 0.55, 1.15);
+        const lappet = addTo(armG, new THREE.SphereGeometry(0.16 * bulk, 48, 32), shell, [side * 0.045, -0.06, 0]);
+        lappet.scale.set(1.2, 0.45, 1.1);
         const trim = addTo(armG, new THREE.TorusGeometry(0.17 * bulk, 0.016, 10, 56), plate, [side * 0.04, -0.05, 0], [Math.PI / 2, 0, 0]);
         trim.scale.set(1.25, 1.15, 1);
         // Shoulder joint
@@ -287,13 +305,13 @@ export default function ArmorModeler() {
         elbowG.rotation.x = -0.16;
         armG.add(elbowG);
         ball(elbowG, 0.075 * limbR, dark, [0, 0, 0]);
-        // Forearm: dark core + gold shell (classic MK-III)
+        // Forearm: dark core + bulky gold gauntlet shell (classic MK-III)
         addTo(elbowG, new THREE.CylinderGeometry(0.085 * limbR, 0.07 * limbR, 0.4, 24), dark, [0, -0.22, 0]);
-        limbShell(elbowG, 0.097 * limbR, 0.082 * limbR, 0.38, plateDS, [0, -0.22, 0]);
+        limbShell(elbowG, 0.115 * limbR, 0.1 * limbR, 0.38, plateDS, [0, -0.22, 0]);
         // Fist + thumb + knuckle plate + palm repulsor
-        ball(elbowG, 0.095 * limbR, shell, [0, -0.5, 0.01], [1.15, 1.0, 1.25]);
-        ball(elbowG, 0.038 * limbR, shell, [-side * 0.065, -0.47, 0.055]);
-        addTo(elbowG, new THREE.BoxGeometry(0.13 * limbR, 0.055, 0.07), shell, [0, -0.52, 0.075]);
+        ball(elbowG, 0.1 * limbR, shell, [0, -0.52, 0.01], [1.15, 1.0, 1.25]);
+        ball(elbowG, 0.04 * limbR, shell, [-side * 0.07, -0.49, 0.055]);
+        addTo(elbowG, new THREE.BoxGeometry(0.14 * limbR, 0.055, 0.07), shell, [0, -0.54, 0.08]);
         if (s.thrusters) {
           const palm = addTo(elbowG, new THREE.CylinderGeometry(0.038, 0.038, 0.018, 24), reactorMat, [0, -0.5, 0.105], [Math.PI / 2, 0, 0]);
           palm.castShadow = false;
@@ -320,7 +338,7 @@ export default function ArmorModeler() {
         ball(group, 0.075 * limbR, shell, [side * legX, -0.46, 0.06], [1.05, 0.85, 0.55]);
         // Shin: dark core + gold shell
         add(new THREE.CylinderGeometry(0.1 * limbR, 0.08 * limbR, 0.52, 24), dark, [side * legX, -0.76, 0]);
-        limbShell(group, 0.112 * limbR, 0.092 * limbR, 0.5, plateDS, [side * legX, -0.76, 0]);
+        limbShell(group, 0.118 * limbR, 0.098 * limbR, 0.5, plateDS, [side * legX, -0.76, 0]);
         // Ankle + boot + toe + sole
         ball(group, 0.065 * limbR, dark, [side * legX, -1.04, 0]);
         add(new THREE.BoxGeometry(0.125 * limbR, 0.085, 0.24), shell, [side * legX, -1.13, 0.03]);
