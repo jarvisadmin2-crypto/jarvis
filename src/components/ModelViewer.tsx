@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import ArmorIllustration from "@/components/ArmorIllustration";
 
 type Props = { armor?: boolean; mark?: string };
 
@@ -8,11 +9,11 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
 
   useEffect(() => {
     const element = host.current;
-    if (!element) return;
+    if (!element || armor) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#08111b");
     const camera = new THREE.PerspectiveCamera(36, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
-    camera.position.set(0, 0, armor ? 6.1 : 5.6);
+    camera.position.set(0, 0, 5.6);
     camera.lookAt(0, 0, 0);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -199,6 +200,10 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       element.removeChild(renderer.domElement);
     };
   }, [armor, mark]);
+
+  if (armor) {
+    return <div className="model-view armor-view"><ArmorIllustration mark={mark}/><span className="model-mark">{mark} / ARMOUR SCHEMATIC</span><span className="model-drag">DRAG TO TURN</span></div>;
+  }
 
   return <div className="model-view"><div ref={host} /><span className="model-mark">{mark} / INTERACTIVE MODEL</span><span className="model-drag">DRAG TO ROTATE</span></div>;
 }

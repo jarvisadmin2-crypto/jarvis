@@ -54,6 +54,39 @@
   border-bottom: 1px solid #1a3547;
 }
 
+.jarvis .armor-view {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: #08111b;
+  isolation: isolate;
+}
+
+.jarvis .armor-illustration {
+  height: calc(100% - 26px);
+  width: auto;
+  max-width: 82%;
+  overflow: visible;
+  cursor: grab;
+  touch-action: pan-y;
+  filter: drop-shadow(0 10px 24px #0009);
+}
+
+.jarvis .armor-illustration:active {
+  cursor: grabbing;
+}
+
+.jarvis .armor-turn {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 100ms ease-out;
+}
+
+.jarvis .armor-view .model-mark,
+.jarvis .armor-view .model-drag {
+  font-size: 8px;
+}
+
 @media (max-width: 760px) {
   .jarvis .model-view::before {
     inset: 8px;
@@ -61,5 +94,11 @@
 
   .jarvis .suit-detail > .model-view {
     height: 250px;
+  }
+}
+
+@media (max-width: 430px) {
+  .jarvis .suit-detail > .model-view {
+    height: 225px;
   }
 }

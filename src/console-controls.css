@@ -1,0 +1,131 @@
+.voice-profile {
+  position: fixed;
+  right: 20px;
+  bottom: 46px;
+  z-index: 20;
+  font-family: 'Share Tech Mono', monospace;
+}
+
+.voice-profile-toggle,
+.voice-profile-panel button,
+.voice-profile-panel select {
+  border: 1px solid #245267;
+  border-radius: 2px;
+  background: #08131e;
+  color: #a8c6d2;
+  font: 10px 'Share Tech Mono', monospace;
+}
+
+.voice-profile-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 11px;
+  cursor: pointer;
+  box-shadow: 0 5px 18px #0007;
+}
+
+.voice-profile-toggle:hover,
+.voice-preview:hover:not(:disabled) {
+  border-color: #39d4e8;
+  color: #a8f7ff;
+}
+
+.voice-profile-panel {
+  width: min(320px, calc(100vw - 32px));
+  margin-bottom: 8px;
+  padding: 14px;
+  border: 1px solid #245267;
+  background: #08131e;
+  box-shadow: 0 12px 35px #0009;
+}
+
+.voice-profile-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.voice-profile-heading span,
+.voice-profile-heading small {
+  display: block;
+}
+
+.voice-profile-heading span {
+  color: #69d9e9;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.voice-profile-heading small,
+.voice-profile-panel > small {
+  margin-top: 4px;
+  color: #7491a0;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.voice-profile-heading button {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  cursor: pointer;
+}
+
+.voice-profile-panel select {
+  width: 100%;
+  padding: 10px 8px;
+  color: #c9dce3;
+}
+
+.voice-profile-panel > p {
+  color: #b9cbd2;
+  font-size: 11px;
+}
+
+.voice-profile-panel .voice-preview {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.voice-profile-panel .voice-preview:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.voice-profile-panel > small {
+  display: block;
+}
+
+.hud-away .jarvis:after {
+  inset: auto 24px 48px auto;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  padding: 8px 12px;
+  border: 1px solid #1bc7e344;
+  outline: 0;
+  background: #06111be8;
+  font-size: 8px;
+  letter-spacing: 1px;
+  line-height: 1.5;
+  opacity: .85;
+}
+
+@media (max-width: 760px) {
+  .voice-profile {
+    right: 12px;
+    bottom: 45px;
+  }
+
+  .hud-away .jarvis:after {
+    right: 12px;
+    bottom: 45px;
+    max-width: calc(100vw - 24px);
+    font-size: 7px;
+  }
+}
