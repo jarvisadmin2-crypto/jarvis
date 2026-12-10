@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { Play, Download, Save, RefreshCw } from "lucide-react";
 
 type ArmorPreset = {
@@ -41,6 +42,81 @@ const DEFAULT_STATE: BuildState = {
   reactor: true,
   thrusters: true,
 };
+
+// Procedural panel-line / scratch textures so surfaces read as painted metal, not plastic
+function makePanelTextures() {
+  const S = 512;
+  const rc = document.createElement("canvas");
+  rc.width = rc.height = S;
+  const bc = document.createElement("canvas");
+  bc.width = bc.height = S;
+  const r = rc.getContext("2d")!;
+  const b = bc.getContext("2d")!;
+  r.fillStyle = "#5f5f5f";
+  r.fillRect(0, 0, S, S);
+  b.fillStyle = "#7f7f7f";
+  b.fillRect(0, 0, S, S);
+  // Panel rectangles with rivets
+  for (let i = 0; i < 16; i++) {
+    const x = Math.random() * S;
+    const y = Math.random() * S;
+    const w = 60 + Math.random() * 180;
+    const h = 40 + Math.random() * 140;
+    r.strokeStyle = "rgba(190,190,190,0.55)";
+    r.lineWidth = 2;
+    r.strokeRect(x, y, w, h);
+    b.strokeStyle = "rgba(40,40,40,0.7)";
+    b.lineWidth = 2;
+    b.strokeRect(x, y, w, h);
+    r.fillStyle = "rgba(205,205,205,0.85)";
+    b.fillStyle = "rgba(30,30,30,0.85)";
+    for (let rx = x + 8; rx < x + w - 4; rx += 16) {
+      r.beginPath();
+      r.arc(rx, y + 5, 1.6, 0, 7);
+      r.fill();
+      b.beginPath();
+      b.arc(rx, y + 5, 1.6, 0, 7);
+      b.fill();
+    }
+  }
+  // Scratches
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * S;
+    const y = Math.random() * S;
+    const a = Math.random() * Math.PI;
+    const l = 8 + Math.random() * 50;
+    r.strokeStyle = `rgba(175,175,175,${0.15 + Math.random() * 0.3})`;
+    r.lineWidth = 1;
+    r.beginPath();
+    r.moveTo(x, y);
+    r.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    r.stroke();
+    b.strokeStyle = "rgba(60,60,60,0.35)";
+    b.lineWidth = 1;
+    b.beginPath();
+    b.moveTo(x, y);
+    b.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    b.stroke();
+  }
+  // Smudge blotches
+  for (let i = 0; i < 10; i++) {
+    const x = Math.random() * S;
+    const y = Math.random() * S;
+    const rad = 30 + Math.random() * 80;
+    const g = r.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, "rgba(150,150,150,0.10)");
+    g.addColorStop(1, "rgba(150,150,150,0)");
+    r.fillStyle = g;
+    r.beginPath();
+    r.arc(x, y, rad, 0, 7);
+    r.fill();
+  }
+  const roughTex = new THREE.CanvasTexture(rc);
+  roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
+  const bumpTex = new THREE.CanvasTexture(bc);
+  bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+  return { roughTex, bumpTex };
+}
 
 export default function ArmorModeler() {
   const host = useRef<HTMLDivElement>(null);
@@ -92,7 +168,12 @@ export default function ArmorModeler() {
           if (n instanceof THREE.Mesh) {
             n.geometry.dispose();
             const mats = Array.isArray(n.material) ? n.material : [n.material];
-            mats.forEach((m) => m.dispose());
+            mats.forEach((m) => {
+              const mm = m as THREE.MeshPhysicalMaterial;
+              mm.roughnessMap?.dispose();
+              mm.bumpMap?.dispose();
+              m.dispose();
+            });
           }
         });
       };
@@ -108,16 +189,41 @@ export default function ArmorModeler() {
       }
 
       const [shellC, plateC, darkC, energyC] = colors;
-      const shell = new THREE.MeshPhysicalMaterial({ color: shellC, metalness: 0.75, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.3 });
-      const shellDS = shell.clone();
+      const { roughTex, bumpTex } = makePanelTextures();
+
+      // Sculpted body material — vertex colours carry the paint zones
+      const bodyMat = new THREE.MeshPhysicalMaterial({
+        vertexColors: true, metalness: 0.85, roughness: 1.0,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.35,
+        clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.9,
+      });
+      const shellMat = new THREE.MeshPhysicalMaterial({
+        color: shellC, metalness: 0.85, roughness: 1.0,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.35,
+        clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.9,
+      });
+      const shellDS = shellMat.clone();
       shellDS.side = THREE.DoubleSide;
-      const plate = new THREE.MeshPhysicalMaterial({ color: plateC, metalness: 1.0, roughness: 0.3, clearcoat: 0.2, clearcoatRoughness: 0.35, envMapIntensity: 1.15 });
-      const plateDS = plate.clone();
+      const plateMat = new THREE.MeshPhysicalMaterial({
+        color: plateC, metalness: 1.0, roughness: 0.85,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.3,
+        clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 1.15,
+      });
+      const plateDS = plateMat.clone();
       plateDS.side = THREE.DoubleSide;
-      const dark = new THREE.MeshStandardMaterial({ color: darkC, metalness: 0.7, roughness: 0.45 });
-      const edge = new THREE.MeshStandardMaterial({ color: "#0c0d10", metalness: 0.8, roughness: 0.4 });
+      const darkMat = new THREE.MeshStandardMaterial({
+        color: darkC, metalness: 0.75, roughness: 1.2,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.3, envMapIntensity: 0.7,
+      });
+      const darkDS = darkMat.clone();
+      darkDS.side = THREE.DoubleSide;
+      const edgeMat = new THREE.MeshStandardMaterial({ color: "#0c0d10", metalness: 0.8, roughness: 0.45 });
       const reactorMat = new THREE.MeshBasicMaterial({ color: energyC });
-      const glowMat = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+      const glowMat = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+
+      const cShell = new THREE.Color(shellC);
+      const cPlate = new THREE.Color(plateC);
+      const cDark = new THREE.Color(darkC);
 
       const addTo = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], rotation?: [number, number, number]) => {
         const mesh = new THREE.Mesh(geometry, material);
@@ -133,15 +239,6 @@ export default function ArmorModeler() {
       const ball = (parent: THREE.Object3D, radius: number, material: THREE.Material, position: [number, number, number], scale: [number, number, number] = [1, 1, 1]) => {
         const mesh = addTo(parent, new THREE.SphereGeometry(radius, 48, 32), material, position);
         mesh.scale.set(...scale);
-        return mesh;
-      };
-      // Curved armour shell wrapping the front of a limb (open partial cylinder, front = +Z)
-      const limbShell = (parent: THREE.Object3D, rTop: number, rBottom: number, len: number, material: THREE.Material, position: [number, number, number]) =>
-        addTo(parent, new THREE.CylinderGeometry(rTop, rBottom, len, 32, 1, true, -1.25, 2.5), material, position);
-      const lathe = (profile: [number, number][], material: THREE.Material, phiStart: number, phiLength: number, scaleX: number, scaleZ: number) => {
-        const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
-        const mesh = add(new THREE.LatheGeometry(pts, 56, phiStart, phiLength), material, [0, 0, 0]);
-        mesh.scale.set(scaleX, 1, scaleZ);
         return mesh;
       };
 
@@ -171,44 +268,118 @@ export default function ArmorModeler() {
       ring.rotation.x = Math.PI / 2;
       stage.add(ring);
 
-      // ---- TORSO: lathe-turned shell, wide chest tapering to waist ----
-      lathe(
-        [
-          [0.001, 0.08], [0.17, 0.09], [0.24, 0.14], [0.265, 0.24], [0.255, 0.36],
-          [0.24, 0.48], [0.255, 0.6], [0.285, 0.74], [0.32, 0.9], [0.35, 1.05],
-          [0.365, 1.18], [0.35, 1.3], [0.3, 1.38], [0.22, 1.44], [0.13, 1.48], [0.001, 1.5],
-        ],
-        shell, 0, Math.PI * 2, sx, sz
-      );
-      // Smooth red chest (torso shell) — gold abs below give the MK-III colour blocking
-      // Gold segmented abs shell with dark groove rings
-      lathe(
-        [[0.26, 0.44], [0.26, 0.56], [0.275, 0.66], [0.305, 0.76]],
-        plateDS, -1.45, 2.9, sx, sz
-      );
-      lathe([[0.263, 0.552], [0.264, 0.566]], dark, -1.45, 2.9, sx, sz);
-      lathe([[0.278, 0.652], [0.279, 0.666]], dark, -1.45, 2.9, sx, sz);
+      // ---- TORSO: custom lofted shell with sculpted pecs, abs ripple and painted zones ----
+      const buildTorso = () => {
+        const profile: [number, number][] = [
+          [0.08, 0.17], [0.14, 0.24], [0.24, 0.265], [0.36, 0.255], [0.48, 0.24],
+          [0.6, 0.255], [0.74, 0.285], [0.9, 0.32], [1.05, 0.35], [1.18, 0.365],
+          [1.3, 0.35], [1.38, 0.3], [1.44, 0.22], [1.48, 0.12],
+        ];
+        const radiusAt = (y: number) => {
+          if (y <= profile[0][0]) return profile[0][1];
+          for (let i = 1; i < profile.length; i++) {
+            if (y <= profile[i][0]) {
+              const [y0, r0] = profile[i - 1];
+              const [y1, r1] = profile[i];
+              const t = (y - y0) / (y1 - y0);
+              const sm = t * t * (3 - 2 * t);
+              return r0 + (r1 - r0) * sm;
+            }
+          }
+          return profile[profile.length - 1][1];
+        };
+        const tmpC = new THREE.Color();
+        const colorAt = (y: number) => {
+          const blend = 0.035;
+          const gIn = THREE.MathUtils.smoothstep(y, 0.44 - blend, 0.44 + blend);
+          const gOut = 1 - THREE.MathUtils.smoothstep(y, 0.78 - blend, 0.78 + blend);
+          tmpC.copy(cShell).lerp(cPlate, Math.min(gIn, gOut));
+          for (const gy of [0.555, 0.655]) {
+            const d = Math.abs(y - gy);
+            if (d < 0.012) tmpC.lerp(cDark, 1 - d / 0.012);
+          }
+          return tmpC;
+        };
+        const rings = 64;
+        const segs = 72;
+        const yMin = 0.08;
+        const yMax = 1.48;
+        const positions: number[] = [];
+        const cols: number[] = [];
+        const uvs: number[] = [];
+        const indices: number[] = [];
+        for (let i = 0; i <= rings; i++) {
+          const y = yMin + ((yMax - yMin) * i) / rings;
+          let r = radiusAt(y);
+          if (y > 0.44 && y < 0.78) r *= 1 + 0.012 * Math.sin(((y - 0.44) / 0.34) * Math.PI * 3);
+          const col = colorAt(y);
+          const pecG = Math.exp(-Math.pow((y - 1.13) / 0.17, 2));
+          for (let j = 0; j <= segs; j++) {
+            const th = (j / segs) * Math.PI * 2;
+            const x = r * sx * Math.cos(th);
+            let z = r * sz * Math.sin(th);
+            const front = Math.max(0, Math.sin(th));
+            z += 0.05 * bulk * pecG * Math.pow(front, 1.2) * (0.25 + 0.75 * Math.abs(Math.sin(2 * th)));
+            positions.push(x, y, z);
+            cols.push(col.r, col.g, col.b);
+            uvs.push((j / segs) * 3, y * 1.4);
+          }
+        }
+        for (let i = 0; i < rings; i++) {
+          for (let j = 0; j < segs; j++) {
+            const a = i * (segs + 1) + j;
+            const b = a + 1;
+            const c = a + segs + 1;
+            const d = c + 1;
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+        // Bottom cap
+        const botIdx = positions.length / 3;
+        positions.push(0, 0.04, 0);
+        cols.push(cShell.r, cShell.g, cShell.b);
+        uvs.push(0.5, 0);
+        for (let j = 0; j < segs; j++) indices.push(botIdx, j, j + 1);
+        // Top cap
+        const topIdx = positions.length / 3;
+        positions.push(0, 1.5, 0);
+        cols.push(cShell.r, cShell.g, cShell.b);
+        uvs.push(0.5, 2);
+        const topStart = rings * (segs + 1);
+        for (let j = 0; j < segs; j++) indices.push(topIdx, topStart + j + 1, topStart + j);
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      };
+      add(buildTorso(), bodyMat, [0, 0, 0]);
+
       // Belt band hugging the waist + buckle
-      lathe([[0.262, 0.32], [0.267, 0.36], [0.259, 0.4]], dark, 0, Math.PI * 2, sx, sz);
-      add(new THREE.BoxGeometry(0.1, 0.05, 0.025), plate, [0, 0.36, 0.215 * bulk]);
+      const belt = add(new THREE.CylinderGeometry(0.262, 0.259, 0.08, 48, 1, true), darkDS, [0, 0.36, 0]);
+      belt.scale.set(sx, 1, sz);
+      add(new RoundedBoxGeometry(0.1, 0.05, 0.03, 2, 0.01), plateMat, [0, 0.36, 0.215 * bulk]);
       // Codpiece — flattened, subtle
-      ball(group, 0.14, shell, [0, 0.14, 0.1 * bulk], [0.95 * bulk, 0.55, 0.32]);
+      ball(group, 0.14, shellMat, [0, 0.15, 0.15 * bulk], [0.9 * bulk, 0.5, 0.4]);
       // Backpack + tanks + nozzles
-      add(new THREE.BoxGeometry(0.34, 0.52, 0.13), dark, [0, 0.94, -0.3 * bulk]);
+      add(new RoundedBoxGeometry(0.36, 0.54, 0.14, 3, 0.04), darkMat, [0, 0.94, -0.3 * bulk]);
       for (let i = 0; i < 3; i++) {
-        add(new THREE.BoxGeometry(0.24, 0.045, 0.02), plate, [0, 1.08 - i * 0.13, -0.372 * bulk]);
+        add(new RoundedBoxGeometry(0.24, 0.045, 0.02, 2, 0.008), plateMat, [0, 1.08 - i * 0.13, -0.372 * bulk]);
       }
       for (const side of [-1, 1]) {
-        add(new THREE.CapsuleGeometry(0.045, 0.3, 8, 16), plate, [side * 0.115, 0.94, -0.385 * bulk]);
-        add(new THREE.CylinderGeometry(0.032, 0.038, 0.09, 16), dark, [side * 0.115, 1.24, -0.36 * bulk], [0.3, 0, 0]);
+        add(new THREE.CapsuleGeometry(0.045, 0.3, 8, 16), plateMat, [side * 0.115, 0.94, -0.385 * bulk]);
+        add(new THREE.CylinderGeometry(0.032, 0.038, 0.09, 16), darkMat, [side * 0.115, 1.24, -0.36 * bulk], [0.3, 0, 0]);
       }
 
       // Arc reactor — circular ring + glowing core on the chest
       if (s.reactor) {
-        add(new THREE.TorusGeometry(0.1, 0.017, 12, 48), plate, [0, 0.9, 0.268 * bulk]);
-        const core = add(new THREE.CircleGeometry(0.086, 48), reactorMat, [0, 0.9, 0.272 * bulk]);
+        add(new THREE.TorusGeometry(0.1, 0.017, 12, 48), plateMat, [0, 0.9, 0.262 * bulk]);
+        const core = add(new THREE.CircleGeometry(0.086, 48), reactorMat, [0, 0.9, 0.266 * bulk]);
         core.castShadow = false;
-        const glowDisc = add(new THREE.CircleGeometry(0.13, 48), glowMat, [0, 0.9, 0.264 * bulk]);
+        const glowDisc = add(new THREE.CircleGeometry(0.12, 48), glowMat, [0, 0.9, 0.258 * bulk]);
         glowDisc.castShadow = false;
         const reactorLight = new THREE.PointLight(energyC, 1.6, 1.4);
         reactorLight.position.set(0, 0.9, 0.55 * bulk);
@@ -216,45 +387,80 @@ export default function ArmorModeler() {
       }
 
       // ---- NECK + GORGET ----
-      add(new THREE.CylinderGeometry(0.1, 0.115, 0.18, 24), dark, [0, 1.49, 0]);
-      const gorget = add(new THREE.TorusGeometry(0.175, 0.028, 12, 48), shell, [0, 1.44, 0], [Math.PI / 2, 0, 0]);
+      add(new THREE.CylinderGeometry(0.1, 0.115, 0.18, 24), darkMat, [0, 1.49, 0]);
+      const gorget = add(new THREE.TorusGeometry(0.175, 0.028, 12, 48), shellMat, [0, 1.44, 0], [Math.PI / 2, 0, 0]);
       gorget.scale.set(1.15 * bulk, 0.85 * bulk, 1);
 
-      // ---- HELMET (grouped, slight menacing downward tilt) ----
+      // ---- HELMET: deformed sphere cranium + matching gold faceplate patch ----
+      const deformHead = (geo: THREE.BufferGeometry, R: number) => {
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let x = pos.getX(i);
+          const y = pos.getY(i);
+          let z = pos.getZ(i);
+          const ny = y / R;
+          if (ny < 0) {
+            const f = 1 + ny * 0.2;
+            x *= f;
+            z *= f;
+          }
+          if (z < 0) z *= 0.92;
+          pos.setXYZ(i, x, y, z);
+        }
+        geo.computeVertexNormals();
+      };
       const headG = new THREE.Group();
       headG.position.set(0, 1.56, 0);
       headG.rotation.x = 0.08;
       group.add(headG);
-      // Cranium (centre local y = 0.16) — smaller head for heroic proportions
-      ball(headG, 0.225, shell, [0, 0.16, 0], [0.88, 1.05, 0.95]);
-      // Gold faceplate: spherical patch wrapping the front of the cranium
-      const face = addTo(
-        headG,
-        new THREE.SphereGeometry(0.237, 56, 40, Math.PI / 2 - 0.92, 1.84, 0.95, 1.5),
-        plateDS, [0, 0.16, 0]
-      );
+      const craniumGeo = new THREE.SphereGeometry(0.225, 56, 40);
+      deformHead(craniumGeo, 0.225);
+      const cranium = addTo(headG, craniumGeo, shellMat, [0, 0.16, 0]);
+      cranium.scale.set(0.88, 1.05, 0.95);
+      const faceGeo = new THREE.SphereGeometry(0.238, 56, 40, Math.PI / 2 - 0.92, 1.84, 0.95, 1.5);
+      deformHead(faceGeo, 0.238);
+      const face = addTo(headG, faceGeo, plateDS, [0, 0.16, 0]);
       face.scale.set(0.88, 1.05, 0.95);
-      // Subtle brow ridge — thin gold bar hugging the faceplate above the eyes
-      addTo(headG, new THREE.BoxGeometry(0.26, 0.028, 0.03), plate, [0, 0.265, 0.195], [0.3, 0, 0]);
+      // Subtle brow ridge hugging the faceplate above the eyes
+      addTo(headG, new THREE.BoxGeometry(0.26, 0.028, 0.03), plateMat, [0, 0.265, 0.2], [0.3, 0, 0]);
       // Eyes: angled glowing slits sitting proud of the faceplate surface
       for (const side of [-1, 1]) {
-        const eye = addTo(headG, new THREE.PlaneGeometry(0.085, 0.028), reactorMat, [side * 0.09, 0.215, 0.21], [-0.15, side * 0.5, side * 0.35]);
+        const eye = addTo(headG, new THREE.PlaneGeometry(0.085, 0.028), reactorMat, [side * 0.09, 0.215, 0.2], [-0.15, side * 0.5, side * 0.35]);
         eye.castShadow = false;
         // Ear discs
-        addTo(headG, new THREE.CylinderGeometry(0.055, 0.055, 0.035, 24), plate, [side * 0.2, 0.14, 0], [0, 0, Math.PI / 2]);
+        addTo(headG, new THREE.CylinderGeometry(0.055, 0.055, 0.035, 24), plateMat, [side * 0.2, 0.14, 0], [0, 0, Math.PI / 2]);
         // Jaw vents
-        addTo(headG, new THREE.BoxGeometry(0.02, 0.06, 0.045), edge, [side * 0.155, 0.04, 0.11], [0, side * 0.8, 0]);
+        addTo(headG, new THREE.BoxGeometry(0.02, 0.06, 0.045), edgeMat, [side * 0.13, 0.04, 0.12], [0, side * 0.7, 0]);
       }
       // Nose ridge + mouth slit
-      addTo(headG, new THREE.BoxGeometry(0.028, 0.13, 0.02), plate, [0, 0.15, 0.22], [0.18, 0, 0]);
-      addTo(headG, new THREE.BoxGeometry(0.1, 0.016, 0.015), edge, [0, 0.04, 0.2], [-0.45, 0, 0]);
+      addTo(headG, new THREE.BoxGeometry(0.028, 0.13, 0.02), plateMat, [0, 0.15, 0.222], [0.18, 0, 0]);
+      addTo(headG, new THREE.BoxGeometry(0.1, 0.016, 0.015), edgeMat, [0, 0.04, 0.185], [-0.45, 0, 0]);
       // Dragon Slayer: horns + centre fin
       if (dragon) {
         for (const side of [-1, 1]) {
-          addTo(headG, new THREE.ConeGeometry(0.04, 0.24, 16), plate, [side * 0.145, 0.38, -0.03], [-0.3, 0, side * -0.5]);
+          addTo(headG, new THREE.ConeGeometry(0.04, 0.24, 16), plateMat, [side * 0.145, 0.38, -0.03], [-0.3, 0, side * -0.5]);
         }
-        addTo(headG, new THREE.BoxGeometry(0.018, 0.13, 0.27), plate, [0, 0.4, -0.05], [0.3, 0, 0]);
+        addTo(headG, new THREE.BoxGeometry(0.018, 0.13, 0.27), plateMat, [0, 0.4, -0.05], [0.3, 0, 0]);
       }
+
+      // Muscle-profile limb tubes (lathe) with painted vertex colours
+      const limbTube = (profile: [number, number][], color: THREE.Color, radiusScale: number) => {
+        const pts = profile.map(([r, y]) => new THREE.Vector2(r * radiusScale, y));
+        const geo = new THREE.LatheGeometry(pts, 40);
+        const count = geo.attributes.position.count;
+        const cols = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          cols[i * 3] = color.r;
+          cols[i * 3 + 1] = color.g;
+          cols[i * 3 + 2] = color.b;
+        }
+        geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+        return geo;
+      };
+      const upperArmProfile: [number, number][] = [[0.072, -0.42], [0.082, -0.34], [0.098, -0.22], [0.112, -0.1], [0.108, -0.02], [0.09, 0.03]];
+      const forearmProfile: [number, number][] = [[0.068, -0.4], [0.082, -0.3], [0.102, -0.18], [0.112, -0.08], [0.1, -0.01], [0.088, 0.02]];
+      const thighProfile: [number, number][] = [[0.098, -0.56], [0.112, -0.44], [0.132, -0.28], [0.142, -0.14], [0.128, -0.02], [0.11, 0.03]];
+      const shinProfile: [number, number][] = [[0.072, -0.52], [0.086, -0.4], [0.1, -0.24], [0.106, -0.1], [0.096, -0.01], [0.084, 0.02]];
 
       // ---- ARMS (shoulder pivot groups, slight outward tilt + elbow bend) ----
       for (const side of [-1, 1]) {
@@ -263,37 +469,40 @@ export default function ArmorModeler() {
         armG.rotation.z = side * 0.1;
         group.add(armG);
 
-        // Pauldron — single flattened dome plate (no trim ring)
-        const dome = addTo(armG, new THREE.SphereGeometry(0.175 * bulk, 48, 32), shell, [side * 0.04, 0.03, 0]);
-        dome.scale.set(1.25, 0.55, 1.15);
+        // Pauldron — layered spherical cap shells over the shoulder
+        const cap1 = addTo(armG, new THREE.SphereGeometry(0.19 * bulk, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.52), shellDS, [side * 0.05, 0.06, 0], [0, 0, side * -0.18]);
+        cap1.scale.set(1.2, 0.8, 1.1);
+        const cap2 = addTo(armG, new THREE.SphereGeometry(0.165 * bulk, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), shellDS, [side * 0.055, -0.04, 0], [0, 0, side * -0.18]);
+        cap2.scale.set(1.18, 0.7, 1.08);
         // Shoulder joint
-        ball(armG, 0.11 * bulk, dark, [0, 0, 0]);
-        // Upper arm: dark core + red shell
-        addTo(armG, new THREE.CylinderGeometry(0.095 * limbR, 0.08 * limbR, 0.42, 24), dark, [side * 0.02, -0.28, 0]);
-        limbShell(armG, 0.107 * limbR, 0.092 * limbR, 0.4, shellDS, [side * 0.02, -0.28, 0]);
+        ball(armG, 0.11 * bulk, darkMat, [0, 0, 0]);
+        // Upper arm: sculpted red tube
+        addTo(armG, limbTube(upperArmProfile, cShell, limbR), bodyMat, [side * 0.02, 0, 0]);
 
         // Elbow pivot, forearm bent slightly forward
         const elbowG = new THREE.Group();
-        elbowG.position.set(side * 0.03, -0.52, 0);
+        elbowG.position.set(side * 0.03, -0.48, 0);
         elbowG.rotation.x = -0.16;
         armG.add(elbowG);
-        ball(elbowG, 0.075 * limbR, dark, [0, 0, 0]);
-        // Forearm: dark core + bulky gold gauntlet shell (classic MK-III)
-        addTo(elbowG, new THREE.CylinderGeometry(0.085 * limbR, 0.07 * limbR, 0.4, 24), dark, [0, -0.22, 0]);
-        limbShell(elbowG, 0.115 * limbR, 0.1 * limbR, 0.38, plateDS, [0, -0.22, 0]);
-        // Fist + thumb + palm repulsor
-        ball(elbowG, 0.1 * limbR, shell, [0, -0.52, 0.01], [1.15, 1.0, 1.25]);
-        ball(elbowG, 0.04 * limbR, shell, [-side * 0.07, -0.49, 0.055]);
+        ball(elbowG, 0.08 * limbR, darkMat, [0, 0, 0]);
+        // Forearm: sculpted gold gauntlet tube + dark wrist cuff
+        addTo(elbowG, limbTube(forearmProfile, cPlate, limbR), bodyMat, [0, 0, 0]);
+        const cuff = addTo(elbowG, new THREE.TorusGeometry(0.072 * limbR, 0.016, 10, 32), darkMat, [0, -0.38, 0], [Math.PI / 2, 0, 0]);
+        cuff.scale.set(1, 1, 1);
+        // Fist: rounded gauntlet block + thumb + palm repulsor
+        const fist = addTo(elbowG, new RoundedBoxGeometry(0.17 * limbR, 0.16 * limbR, 0.2 * limbR, 4, 0.055), shellMat, [0, -0.52, 0.01], [-0.1, 0, 0]);
+        fist.scale.set(1, 1, 1);
+        addTo(elbowG, new RoundedBoxGeometry(0.06 * limbR, 0.1 * limbR, 0.07 * limbR, 3, 0.025), shellMat, [-side * 0.085, -0.5, 0.05], [0, 0, side * 0.4]);
         if (s.thrusters) {
-          const palm = addTo(elbowG, new THREE.CylinderGeometry(0.038, 0.038, 0.018, 24), reactorMat, [0, -0.5, 0.105], [Math.PI / 2, 0, 0]);
+          const palm = addTo(elbowG, new THREE.CircleGeometry(0.04, 24), reactorMat, [0, -0.52, 0.115 * limbR], [-0.2, 0, 0]);
           palm.castShadow = false;
         }
 
         // War Machine: shoulder weapon pod with barrels
         if (war) {
-          addTo(armG, new THREE.BoxGeometry(0.15, 0.11, 0.34), dark, [side * 0.03, 0.17, -0.03]);
+          addTo(armG, new RoundedBoxGeometry(0.15, 0.11, 0.34, 2, 0.03), darkMat, [side * 0.03, 0.17, -0.03]);
           for (let i = 0; i < 3; i++) {
-            addTo(armG, new THREE.CylinderGeometry(0.017, 0.017, 0.09, 10), edge, [side * 0.03 + (i - 1) * 0.045, 0.17, 0.16], [Math.PI / 2, 0, 0]);
+            addTo(armG, new THREE.CylinderGeometry(0.017, 0.017, 0.09, 10), edgeMat, [side * 0.03 + (i - 1) * 0.045, 0.17, 0.16], [Math.PI / 2, 0, 0]);
           }
         }
       }
@@ -301,24 +510,22 @@ export default function ArmorModeler() {
       // ---- LEGS ----
       for (const side of [-1, 1]) {
         const legX = 0.16 * bulk;
-        // Hip joint + thigh: dark core + red shell
-        ball(group, 0.115 * limbR, dark, [side * legX, 0.18, 0]);
-        add(new THREE.CylinderGeometry(0.13 * limbR, 0.105 * limbR, 0.56, 24), dark, [side * legX, -0.15, 0]);
-        limbShell(group, 0.143 * limbR, 0.118 * limbR, 0.54, shellDS, [side * legX, -0.15, 0]);
+        // Hip joint + sculpted thigh tube
+        ball(group, 0.115 * limbR, darkMat, [side * legX, 0.18, 0]);
+        addTo(group, limbTube(thighProfile, cShell, limbR), bodyMat, [side * legX, 0.16, 0]);
         // Knee + plate
-        ball(group, 0.085 * limbR, dark, [side * legX, -0.46, 0.01]);
-        ball(group, 0.075 * limbR, shell, [side * legX, -0.46, 0.045], [1.05, 0.85, 0.4]);
-        // Shin: dark core + gold shell
-        add(new THREE.CylinderGeometry(0.1 * limbR, 0.08 * limbR, 0.52, 24), dark, [side * legX, -0.76, 0]);
-        limbShell(group, 0.118 * limbR, 0.098 * limbR, 0.5, plateDS, [side * legX, -0.76, 0]);
-        // Ankle + boot + toe + sole
-        ball(group, 0.065 * limbR, dark, [side * legX, -1.04, 0]);
-        add(new THREE.BoxGeometry(0.125 * limbR, 0.085, 0.24), shell, [side * legX, -1.13, 0.03]);
-        ball(group, 0.062 * limbR, shell, [side * legX, -1.14, 0.13], [1, 0.6, 1.1]);
-        add(new THREE.BoxGeometry(0.135 * limbR, 0.03, 0.27), dark, [side * legX, -1.19, 0.04]);
+        ball(group, 0.085 * limbR, darkMat, [side * legX, -0.44, 0.01]);
+        ball(group, 0.075 * limbR, shellMat, [side * legX, -0.44, 0.05], [1.05, 0.85, 0.4]);
+        // Shin: sculpted gold tube
+        addTo(group, limbTube(shinProfile, cPlate, limbR), bodyMat, [side * legX, -0.5, 0]);
+        // Ankle + rounded boot + toe + sole
+        ball(group, 0.065 * limbR, darkMat, [side * legX, -1.04, 0]);
+        add(new RoundedBoxGeometry(0.15 * limbR, 0.1, 0.27, 3, 0.04), shellMat, [side * legX, -1.13, 0.04]);
+        ball(group, 0.07 * limbR, shellMat, [side * legX, -1.14, 0.15], [1, 0.55, 1.15]);
+        add(new RoundedBoxGeometry(0.16 * limbR, 0.035, 0.3, 2, 0.015), darkMat, [side * legX, -1.19, 0.04]);
         // Boot thruster at the heel
         if (s.thrusters) {
-          add(new THREE.CylinderGeometry(0.05, 0.042, 0.1, 20), dark, [side * legX, -1.13, -0.1], [Math.PI / 2, 0, 0]);
+          add(new THREE.CylinderGeometry(0.05, 0.042, 0.1, 20), darkMat, [side * legX, -1.13, -0.1], [Math.PI / 2, 0, 0]);
           const bring = add(new THREE.RingGeometry(0.028, 0.05, 20), reactorMat, [side * legX, -1.13, -0.155], [0, Math.PI, 0]);
           bring.castShadow = false;
         }
