@@ -59,16 +59,16 @@ function makePanelTextures() {
   b.fillStyle = "#808080";
   b.fillRect(0, 0, S, S);
   // Panel rectangles with rivets
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 34; i++) {
     const x = Math.random() * S;
     const y = Math.random() * S;
-    const w = 90 + Math.random() * 260;
-    const h = 60 + Math.random() * 200;
-    r.strokeStyle = "rgba(200,200,200,0.5)";
-    r.lineWidth = 3;
+    const w = 70 + Math.random() * 220;
+    const h = 50 + Math.random() * 170;
+    r.strokeStyle = "rgba(235,235,235,0.7)";
+    r.lineWidth = 4;
     r.strokeRect(x, y, w, h);
-    b.strokeStyle = "rgba(35,35,35,0.8)";
-    b.lineWidth = 3;
+    b.strokeStyle = "rgba(15,15,15,0.95)";
+    b.lineWidth = 4;
     b.strokeRect(x, y, w, h);
     r.fillStyle = "rgba(215,215,215,0.8)";
     b.fillStyle = "rgba(25,25,25,0.85)";
@@ -206,20 +206,20 @@ export default function ArmorModeler() {
       // ---- Materials: painted metal with clearcoat, worn via procedural maps ----
       const bodyMat = new THREE.MeshPhysicalMaterial({
         vertexColors: true, metalness: 0.55, roughness: 1.0,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.3,
-        clearcoat: 0.45, clearcoatRoughness: 0.35, envMapIntensity: 1.0,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.55,
+        clearcoat: 0.3, clearcoatRoughness: 0.45, envMapIntensity: 0.85,
       });
       const shellMat = new THREE.MeshPhysicalMaterial({
         color: shellC, metalness: 0.6, roughness: 1.0,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.3,
-        clearcoat: 0.45, clearcoatRoughness: 0.35, envMapIntensity: 1.0,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.55,
+        clearcoat: 0.3, clearcoatRoughness: 0.45, envMapIntensity: 0.85,
       });
       const shellDS = shellMat.clone();
       shellDS.side = THREE.DoubleSide;
       const plateMat = new THREE.MeshPhysicalMaterial({
         color: plateC, metalness: 1.0, roughness: 0.6,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.3,
-        clearcoat: 0.3, clearcoatRoughness: 0.35, envMapIntensity: 1.15,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.5,
+        clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 1.1,
       });
       const plateDS = plateMat.clone();
       plateDS.side = THREE.DoubleSide;
@@ -266,7 +266,7 @@ export default function ArmorModeler() {
       // ---- Stage: raised display platform + glowing ring + floor ----
       const platform = new THREE.Mesh(
         new THREE.CylinderGeometry(0.72, 0.78, 0.05, 72),
-        new THREE.MeshStandardMaterial({ color: "#111a26", metalness: 0.6, roughness: 0.45 })
+        new THREE.MeshStandardMaterial({ color: "#0d1622", metalness: 0.3, roughness: 0.6 })
       );
       platform.position.set(0, -0.025, 0);
       platform.receiveShadow = true;
@@ -279,8 +279,8 @@ export default function ArmorModeler() {
       stageRing.rotation.x = Math.PI / 2;
       stage.add(stageRing);
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(4, 64),
-        new THREE.MeshStandardMaterial({ color: "#05090f", roughness: 0.95, metalness: 0 })
+        new THREE.CircleGeometry(2.6, 64),
+        new THREE.MeshStandardMaterial({ color: "#081019", roughness: 0.95, metalness: 0 })
       );
       floor.position.set(0, -0.052, 0);
       floor.rotation.x = -Math.PI / 2;
@@ -351,13 +351,13 @@ export default function ArmorModeler() {
               const yFade = THREE.MathUtils.smoothstep(y, 2.0, 2.08) * (1 - THREE.MathUtils.smoothstep(y, 2.34, 2.42));
               z -= 0.014 * groove * yFade * front;
             }
-            // Segmented abs: horizontal grooves + centre line
+            // Segmented abs: deep horizontal grooves + centre line
             if (front > 0.05 && y > 1.66 && y < 2.02) {
               for (const gy of [1.8, 1.91]) {
-                z -= 0.011 * gauss(y, gy, 0.016) * front;
+                z -= 0.022 * gauss(y, gy, 0.02) * front;
               }
               const centre = Math.max(0, 1 - Math.abs(x) / (0.028 * bulk));
-              z -= 0.009 * centre * front;
+              z -= 0.016 * centre * front;
             }
             positions.push(x, y, z);
             // Paint zones: red chest/hips, gold abs, dark waist band + grooves
@@ -367,9 +367,9 @@ export default function ArmorModeler() {
             const waist = THREE.MathUtils.smoothstep(y, 1.58, 1.62) * (1 - THREE.MathUtils.smoothstep(y, 1.66, 1.7));
             tmpC.lerp(cDark, waist * 0.85);
             if (front > 0.3) {
-              for (const gy of [1.8, 1.91]) tmpC.lerp(cDark, 0.55 * gauss(y, gy, 0.014) * absIn);
+              for (const gy of [1.8, 1.91]) tmpC.lerp(cDark, 0.8 * gauss(y, gy, 0.018) * absIn);
               const centre = Math.max(0, 1 - Math.abs(x) / (0.03 * bulk));
-              tmpC.lerp(cDark, 0.4 * centre * absIn);
+              tmpC.lerp(cDark, 0.65 * centre * absIn);
             }
             cols.push(tmpC.r, tmpC.g, tmpC.b);
             uvs.push((j / segs) * 3, ((y - yMin) / (yMax - yMin)) * 2);
@@ -496,7 +496,7 @@ export default function ArmorModeler() {
       const craniumGeo = new THREE.LatheGeometry(craniumProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64);
       deformHelmet(craniumGeo);
       const cranium = addTo(headG, craniumGeo, shellMat, [0, 0, 0]);
-      cranium.scale.set(0.86, 1, 1.02);
+      cranium.scale.set(0.95, 0.92, 1.02);
 
       const faceProfile: [number, number][] = [
         [0.105, -0.19], [0.15, -0.155], [0.175, -0.1], [0.188, -0.02], [0.192, 0.06], [0.185, 0.13], [0.175, 0.16], [0.155, 0.185],
@@ -504,15 +504,15 @@ export default function ArmorModeler() {
       const faceGeo = new THREE.LatheGeometry(faceProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64, -1.3, 2.6);
       deformHelmet(faceGeo);
       const faceplate = addTo(headG, faceGeo, plateDS, [0, 0, 0]);
-      faceplate.scale.set(0.86, 1, 1.02);
+      faceplate.scale.set(0.95, 0.92, 1.02);
 
       // Eyes: dark sockets + angled glowing slits
       for (const side of [-1, 1]) {
-        addTo(headG, new THREE.BoxGeometry(0.088, 0.032, 0.012), edgeMat, [side * 0.082, 0.075, 0.163], [-0.18, side * -0.42, side * 0.38]);
-        const eye = addTo(headG, new THREE.PlaneGeometry(0.074, 0.02), reactorMat, [side * 0.082, 0.075, 0.17], [-0.18, side * -0.42, side * 0.38]);
+        addTo(headG, new THREE.BoxGeometry(0.1, 0.036, 0.012), edgeMat, [side * 0.088, 0.075, 0.168], [-0.18, side * -0.42, side * 0.38]);
+        const eye = addTo(headG, new THREE.PlaneGeometry(0.086, 0.024), reactorMat, [side * 0.088, 0.075, 0.175], [-0.18, side * -0.42, side * 0.38]);
         eye.castShadow = false;
         // Ear discs
-        addTo(headG, new THREE.CylinderGeometry(0.052, 0.052, 0.032, 28), plateMat, [side * 0.168, 0.0, 0], [0, 0, Math.PI / 2]);
+        addTo(headG, new THREE.CylinderGeometry(0.052, 0.052, 0.032, 28), plateMat, [side * 0.182, 0.0, 0], [0, 0, Math.PI / 2]);
         // Jaw side vents
         addTo(headG, new THREE.BoxGeometry(0.014, 0.055, 0.032), edgeMat, [side * 0.122, -0.085, 0.108], [0, side * -0.6, 0]);
       }
@@ -558,7 +558,7 @@ export default function ArmorModeler() {
         group.add(armG);
 
         // Pauldron: spherical cap shell + gold rim trim (trim parented to the cap so it tracks exactly)
-        const pR = 0.215 * bulk;
+        const pR = 0.185 * bulk;
         const pTheta = Math.PI * 0.58;
         const pauldron = addTo(armG, new THREE.SphereGeometry(pR, 56, 28, 0, Math.PI * 2, 0, pTheta), shellDS, [side * 0.03, 0.05, 0], [0, 0, side * -0.14]);
         pauldron.scale.set(1.15, 0.85, 1.05);
@@ -587,6 +587,10 @@ export default function ArmorModeler() {
         rbox(fistG, 0.17 * limbBulk, 0.1 * limbBulk, 0.09 * limbBulk, 0.035, shellMat, [0, -0.065 * limbBulk, 0.09 * limbBulk], [0.5, 0, 0]);
         rbox(fistG, 0.175 * limbBulk, 0.055 * limbBulk, 0.055 * limbBulk, 0.02, plateMat, [0, -0.03 * limbBulk, 0.11 * limbBulk], [0.35, 0, 0]);
         addTo(fistG, new THREE.CapsuleGeometry(0.038 * limbBulk, 0.08 * limbBulk, 6, 16), shellMat, [-side * 0.092 * limbBulk, -0.02, 0.05], [0.4, 0, side * 0.5]);
+        // Finger segment grooves
+        for (let fi = 0; fi < 3; fi++) {
+          rbox(fistG, 0.012, 0.07 * limbBulk, 0.02, 0.005, edgeMat, [(fi - 1) * 0.045 * limbBulk, -0.07 * limbBulk, 0.125 * limbBulk], [0.5, 0, 0]);
+        }
         if (s.thrusters) {
           const palm = addTo(fistG, new THREE.CircleGeometry(0.045, 28), reactorMat, [0, -0.06 * limbBulk, 0.135 * limbBulk], [0.35, 0, 0]);
           palm.castShadow = false;
@@ -617,10 +621,12 @@ export default function ArmorModeler() {
         const bootG = new THREE.Group();
         bootG.position.set(side * legX, 0, 0);
         group.add(bootG);
-        rbox(bootG, 0.165 * limbBulk, 0.3, 0.21, 0.05, shellMat, [0, 0.24, 0]);
+        rbox(bootG, 0.165 * limbBulk, 0.22, 0.21, 0.05, shellMat, [0, 0.2, 0]);
         rbox(bootG, 0.165 * limbBulk, 0.13, 0.3, 0.045, shellMat, [0, 0.085, 0.045]);
         ball(bootG, 0.082 * limbBulk, shellMat, [0, 0.075, 0.17], [1, 0.62, 1.15]);
         rbox(bootG, 0.175 * limbBulk, 0.04, 0.33, 0.015, darkMat, [0, 0.02, 0.05]);
+        // Boot top trim ring
+        addTo(bootG, new THREE.TorusGeometry(0.1 * limbBulk, 0.014, 10, 36), plateMat, [0, 0.3, 0], [Math.PI / 2, 0, 0]);
         if (s.thrusters) {
           addTo(bootG, new THREE.CylinderGeometry(0.05, 0.04, 0.11, 24), darkMat, [0, 0.13, -0.13], [Math.PI / 2, 0, 0]);
           const bring = addTo(bootG, new THREE.RingGeometry(0.026, 0.048, 24), reactorMat, [0, 0.13, -0.19], [0, Math.PI, 0]);
@@ -661,7 +667,7 @@ export default function ArmorModeler() {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     scene.environment = pmrem.fromScene(room).texture;
-    scene.environmentIntensity = 0.45;
+    scene.environmentIntensity = 0.35;
     pmrem.dispose();
     room.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -672,7 +678,7 @@ export default function ArmorModeler() {
     });
 
     scene.add(new THREE.HemisphereLight(0xbdd7ff, 0x1a1208, 0.35));
-    const key = new THREE.DirectionalLight(0xffe6c0, 2.4);
+    const key = new THREE.DirectionalLight(0xffe6c0, 2.1);
     key.position.set(3.5, 5.5, 4);
     key.castShadow = true;
     key.shadow.mapSize.width = 2048;
