@@ -48,8 +48,18 @@
   box-shadow: 0 0 18px #13cdeb55;
 }
 
+.jarvis .suit-detail > .model-view {
+  height: 290px;
+  border: 0;
+  border-bottom: 1px solid #1a3547;
+}
+
 @media (max-width: 760px) {
   .jarvis .model-view::before {
     inset: 8px;
+  }
+
+  .jarvis .suit-detail > .model-view {
+    height: 250px;
   }
 }
