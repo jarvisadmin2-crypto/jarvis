@@ -1,8 +1,23 @@
+/* The page-level suit list + livery forge duplicated the modeler panel and
+   were not wired to the 3D model — hide them so the modeler is the single
+   source of truth for presets and colours. */
+.armoury-layout {
+  grid-template-columns: 1fr;
+}
+
+.suit-list {
+  display: none !important;
+}
+
+.suit-info {
+  display: none !important;
+}
+
 .armor-modeler {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   gap: 0;
-  height: clamp(460px, 58vh, 620px);
+  height: clamp(500px, 62vh, 680px);
   min-height: 0;
 }
 
