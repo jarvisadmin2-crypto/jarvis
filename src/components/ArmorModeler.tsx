@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { Play, Download, Save } from "lucide-react";
+import { Play, Download, Save, RefreshCw } from "lucide-react";
 
 type ArmorPreset = {
   id: string;
@@ -52,16 +52,16 @@ export default function ArmorModeler() {
   const colors = useMemo(() => [state.shell, state.plate, state.dark, state.energy], [state.shell, state.plate, state.dark, state.energy]);
 
   const buildArmor = useCallback(
-    (scene: THREE.Scene, group: THREE.Group, stage: THREE.Group, s: BuildState, seed: number) => {
+    (scene: THREE.Scene, group: THREE.Group, stage: THREE.Group, s: BuildState) => {
       const [shellC, plateC, darkC, energyC] = colors;
-      const shell = new THREE.MeshPhysicalMaterial({ color: shellC, metalness: 0.45, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+      const shell = new THREE.MeshPhysicalMaterial({ color: shellC, metalness: 0.5, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.15 });
       const backShell = shell.clone();
       backShell.side = THREE.DoubleSide;
-      const gold = new THREE.MeshPhysicalMaterial({ color: plateC, metalness: 0.5, roughness: 0.28, clearcoat: 0.55, clearcoatRoughness: 0.25 });
-      const dark = new THREE.MeshStandardMaterial({ color: darkC, metalness: 0.7, roughness: 0.35 });
-      const edge = new THREE.MeshStandardMaterial({ color: "#4a1a20", metalness: 0.75, roughness: 0.3 });
+      const plate = new THREE.MeshPhysicalMaterial({ color: plateC, metalness: 0.55, roughness: 0.22, clearcoat: 0.65, clearcoatRoughness: 0.12 });
+      const dark = new THREE.MeshStandardMaterial({ color: darkC, metalness: 0.75, roughness: 0.3 });
+      const edge = new THREE.MeshStandardMaterial({ color: "#3a141a", metalness: 0.8, roughness: 0.25 });
       const reactor = new THREE.MeshBasicMaterial({ color: energyC });
-      const glow = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+      const glow = new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
 
       const add = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], rotation?: [number, number, number]) => {
         const mesh = new THREE.Mesh(geometry, material);
@@ -73,181 +73,188 @@ export default function ArmorModeler() {
         return mesh;
       };
       const sphere = (radius: number, material: THREE.Material, position: [number, number, number], scale: [number, number, number] = [1, 1, 1]) => {
-        const mesh = add(new THREE.SphereGeometry(radius, 32, 24), material, position);
+        const mesh = add(new THREE.SphereGeometry(radius, 48, 32), material, position);
         mesh.scale.set(...scale);
         return mesh;
       };
       const capsule = (radius: number, length: number, material: THREE.Material, position: [number, number, number], rotation: [number, number, number] = [0, 0, 0]) =>
-        add(new THREE.CapsuleGeometry(radius, length, 6, 16), material, position, rotation);
-      const plate = (points: [number, number][], material: THREE.Material, z: number, depth = 0.08) => {
+        add(new THREE.CapsuleGeometry(radius, length, 12, 24), material, position, rotation);
+      const plateShape = (points: [number, number][], material: THREE.Material, z: number, depth = 0.1) => {
         const shape = new THREE.Shape();
         shape.moveTo(points[0][0], points[0][1]);
         points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
         shape.closePath();
-        const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.025, bevelThickness: 0.025 });
+        const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.03, bevelThickness: 0.03 });
         return add(geometry, material, [0, 0, z]);
       };
 
       const hulk = s.preset.id === "HULKBUSTER";
-      const mult = hulk ? 2.2 : 1;
+      const mult = hulk ? 2.4 : 1;
       group.scale.setScalar(mult);
-      group.position.y = hulk ? -0.45 : -0.28;
+      group.position.y = hulk ? -0.55 : -0.32;
 
+      // Halo ring and floor
       const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(1.68, 0.012, 8, 120),
-        new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.45 })
+        new THREE.TorusGeometry(1.75, 0.014, 10, 140),
+        new THREE.MeshBasicMaterial({ color: energyC, transparent: true, opacity: 0.5 })
       );
-      halo.position.set(0, 0.05, -0.52);
-      halo.scale.y = 1.16;
+      halo.position.set(0, 0.05, -0.55);
+      halo.scale.y = 1.2;
       stage.add(halo);
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(1.15, 64),
-        new THREE.MeshBasicMaterial({ color: "#07111b", transparent: true, opacity: 0.34 })
+        new THREE.CircleGeometry(1.2, 80),
+        new THREE.MeshBasicMaterial({ color: "#07111b", transparent: true, opacity: 0.35 })
       );
-      floor.position.set(0, -1.36, -0.14);
+      floor.position.set(0, -1.42, -0.16);
       floor.rotation.x = -Math.PI / 2;
       stage.add(floor);
 
-      capsule(0.2, 0.7, dark, [0, 0.53, 0]);
-      add(new THREE.CylinderGeometry(0.24, 0.2, 0.18, 32), edge, [0, 0.12, 0]);
-      plate(
-        [[-0.31, 1.14], [-0.27, 1.28], [-0.18, 1.35], [0.18, 1.35], [0.27, 1.28], [0.31, 1.14], [0.27, 0.84], [0.17, 0.71], [-0.17, 0.71], [-0.27, 0.84]],
+      // Torso frame
+      capsule(0.22, 0.75, dark, [0, 0.55, 0]);
+      add(new THREE.CylinderGeometry(0.26, 0.22, 0.2, 32), edge, [0, 0.14, 0]);
+      plateShape(
+        [[-0.34, 1.2], [-0.29, 1.34], [-0.2, 1.42], [0.2, 1.42], [0.29, 1.34], [0.34, 1.2], [0.29, 0.88], [0.19, 0.75], [-0.19, 0.75], [-0.29, 0.88]],
         shell,
-        0.08,
-        0.16
+        0.1,
+        0.18
       );
-      plate(
-        [[-0.27, 1.18], [-0.18, 1.29], [0.18, 1.29], [0.27, 1.18], [0.23, 0.87], [0, 0.77], [-0.23, 0.87]],
+      plateShape(
+        [[-0.29, 1.24], [-0.2, 1.35], [0.2, 1.35], [0.29, 1.24], [0.25, 0.92], [0, 0.82], [-0.25, 0.92]],
         backShell,
-        -0.3,
-        0.08
+        -0.32,
+        0.1
       );
-      plate([[-0.18, 0.78], [0.18, 0.78], [0.15, 0.53], [-0.15, 0.53]], edge, -0.27, 0.05);
-      add(new THREE.BoxGeometry(0.25, 0.42, 0.14), dark, [0, 0.99, -0.34]);
+      plateShape([[-0.2, 0.82], [0.2, 0.82], [0.17, 0.56], [-0.17, 0.56]], edge, -0.29, 0.06);
+      add(new THREE.BoxGeometry(0.28, 0.46, 0.16), dark, [0, 1.04, -0.36]);
       for (let i = 0; i < 4; i++) {
-        add(new THREE.BoxGeometry(0.22 - i * 0.02, 0.035, 0.025), gold, [0, 1.12 - i * 0.08, -0.42]);
+        add(new THREE.BoxGeometry(0.24 - i * 0.02, 0.04, 0.03), plate, [0, 1.16 - i * 0.09, -0.44]);
       }
-      plate([[-0.2, 0.73], [0.2, 0.73], [0.18, 0.48], [-0.18, 0.48]], gold, 0.12, 0.09);
-      plate([[-0.16, 0.49], [0.16, 0.49], [0.2, 0.24], [0.14, 0.1], [-0.14, 0.1], [-0.2, 0.24]], shell, 0.1, 0.12);
+      plateShape([[-0.22, 0.76], [0.22, 0.76], [0.2, 0.5], [-0.2, 0.5]], plate, 0.13, 0.1);
+      plateShape([[-0.18, 0.52], [0.18, 0.52], [0.22, 0.26], [0.16, 0.1], [-0.16, 0.1], [-0.22, 0.26]], shell, 0.11, 0.14);
       for (let i = 0; i < 3; i++) {
-        add(new THREE.BoxGeometry(0.29 - i * 0.025, 0.038, 0.22), edge, [0, 0.43 - i * 0.075, 0.19]);
+        add(new THREE.BoxGeometry(0.32 - i * 0.03, 0.042, 0.24), edge, [0, 0.46 - i * 0.085, 0.2]);
       }
-      plate(
-        [[-0.29, 0.22], [-0.2, 0.31], [0, 0.24], [0.2, 0.31], [0.29, 0.22], [0.23, 0.05], [0, -0.05], [-0.23, 0.05]],
-        gold,
-        0.11,
-        0.09
+      plateShape(
+        [[-0.32, 0.24], [-0.22, 0.34], [0, 0.26], [0.22, 0.34], [0.32, 0.24], [0.26, 0.06], [0, -0.06], [-0.26, 0.06]],
+        plate,
+        0.12,
+        0.1
       );
 
-      plate([[-0.29, 1.22], [-0.13, 1.3], [-0.14, 1.06], [-0.23, 0.95], [-0.34, 1.08]], gold, 0.25, 0.055);
-      plate([[0.29, 1.22], [0.13, 1.3], [0.14, 1.06], [0.23, 0.95], [0.34, 1.08]], gold, 0.25, 0.055);
+      // Chest plates and arc reactor
+      plateShape([[-0.32, 1.28], [-0.14, 1.36], [-0.15, 1.1], [-0.26, 0.98], [-0.38, 1.12]], plate, 0.28, 0.06);
+      plateShape([[0.32, 1.28], [0.14, 1.36], [0.15, 1.1], [0.26, 0.98], [0.38, 1.12]], plate, 0.28, 0.06);
       if (s.reactor) {
         const reactorShape = new THREE.Shape();
-        reactorShape.moveTo(-0.135, 0.12);
-        reactorShape.lineTo(0.135, 0.12);
-        reactorShape.lineTo(0, -0.12);
+        reactorShape.moveTo(-0.15, 0.13);
+        reactorShape.lineTo(0.15, 0.13);
+        reactorShape.lineTo(0, -0.13);
         reactorShape.closePath();
         add(
-          new THREE.ExtrudeGeometry(reactorShape, { depth: 0.025, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.01, bevelThickness: 0.01 }),
+          new THREE.ExtrudeGeometry(reactorShape, { depth: 0.03, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.012, bevelThickness: 0.012 }),
           glow,
-          [0, 0.91, 0.275]
+          [0, 0.94, 0.3]
         );
         const coreShape = new THREE.Shape();
-        coreShape.moveTo(-0.09, 0.075);
-        coreShape.lineTo(0.09, 0.075);
-        coreShape.lineTo(0, -0.08);
+        coreShape.moveTo(-0.1, 0.085);
+        coreShape.lineTo(0.1, 0.085);
+        coreShape.lineTo(0, -0.09);
         coreShape.closePath();
         add(
-          new THREE.ExtrudeGeometry(coreShape, { depth: 0.04, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.008, bevelThickness: 0.008 }),
+          new THREE.ExtrudeGeometry(coreShape, { depth: 0.05, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.01, bevelThickness: 0.01 }),
           reactor,
-          [0, 0.91, 0.31]
+          [0, 0.94, 0.34]
         );
-        const reactorLight = new THREE.PointLight(energyC, 1.5, 1.4);
-        reactorLight.position.set(0, 1, 0.6);
+        const reactorLight = new THREE.PointLight(energyC, 2, 1.6);
+        reactorLight.position.set(0, 1, 0.65);
         group.add(reactorLight);
       }
 
-      sphere(0.225, shell, [0, 1.56, 0.015], [0.91, 1.12, 0.84]);
-      plate(
-        [[-0.19, 1.68], [-0.16, 1.76], [0.16, 1.76], [0.19, 1.68], [0.16, 1.48], [0.1, 1.38], [-0.1, 1.38], [-0.16, 1.48]],
-        gold,
-        0.2,
-        0.12
+      // Helmet
+      sphere(0.24, shell, [0, 1.62, 0.02], [0.92, 1.15, 0.86]);
+      plateShape(
+        [[-0.21, 1.74], [-0.18, 1.82], [0.18, 1.82], [0.21, 1.74], [0.18, 1.52], [0.11, 1.42], [-0.11, 1.42], [-0.18, 1.52]],
+        plate,
+        0.22,
+        0.14
       );
-      plate(
-        [[-0.17, 1.74], [-0.13, 1.81], [0.13, 1.81], [0.17, 1.74], [0.13, 1.68], [-0.13, 1.68]],
+      plateShape(
+        [[-0.19, 1.8], [-0.14, 1.87], [0.14, 1.87], [0.19, 1.8], [0.14, 1.72], [-0.14, 1.72]],
         shell,
-        0.16,
-        0.08
+        0.18,
+        0.1
       );
-      plate([[-0.145, 1.64], [-0.045, 1.62], [-0.065, 1.59], [-0.15, 1.6]], reactor, 0.34, 0.018);
-      plate([[0.145, 1.64], [0.045, 1.62], [0.065, 1.59], [0.15, 1.6]], reactor, 0.34, 0.018);
-      plate([[-0.052, 1.57], [0.052, 1.57], [0.034, 1.45], [0, 1.42], [-0.034, 1.45]], shell, 0.35, 0.035);
-      plate([[-0.1, 1.43], [0.1, 1.43], [0.07, 1.39], [-0.07, 1.39]], edge, 0.31, 0.04);
+      plateShape([[-0.16, 1.7], [-0.05, 1.68], [-0.07, 1.65], [-0.165, 1.66]], reactor, 0.36, 0.02);
+      plateShape([[0.16, 1.7], [0.05, 1.68], [0.07, 1.65], [0.165, 1.66]], reactor, 0.36, 0.02);
+      plateShape([[-0.058, 1.63], [0.058, 1.63], [0.038, 1.5], [0, 1.47], [-0.038, 1.5]], shell, 0.37, 0.04);
+      plateShape([[-0.11, 1.49], [0.11, 1.49], [0.08, 1.45], [-0.08, 1.45]], edge, 0.33, 0.05);
       for (const side of [-1, 1]) {
-        sphere(0.085, gold, [side * 0.205, 1.55, 0], [0.55, 1.15, 0.75]);
-        add(new THREE.CylinderGeometry(0.19, 0.2, 0.1, 32), edge, [side * 0.2, 1.53, -0.01], [0, 0, Math.PI / 2]);
+        sphere(0.095, plate, [side * 0.225, 1.61, 0], [0.6, 1.2, 0.8]);
+        add(new THREE.CylinderGeometry(0.21, 0.22, 0.12, 32), edge, [side * 0.22, 1.59, -0.02], [0, 0, Math.PI / 2]);
       }
 
+      // Arms and legs
       for (const side of [-1, 1]) {
-        sphere(0.19, shell, [side * 0.4, 1.17, 0], [1.25, 0.95, 1.05]);
-        plate(
-          [[side * 0.28, 1.28], [side * 0.43, 1.38], [side * 0.57, 1.27], [side * 0.53, 1.12], [side * 0.38, 1.08]],
-          gold,
+        // Shoulder
+        sphere(0.21, shell, [side * 0.44, 1.22, 0], [1.3, 1, 1.1]);
+        plateShape(
+          [[side * 0.3, 1.34], [side * 0.46, 1.44], [side * 0.62, 1.32], [side * 0.58, 1.16], [side * 0.4, 1.12]],
+          plate,
+          0.2,
+          0.1
+        );
+        capsule(0.105, 0.3, dark, [side * 0.54, 0.95, 0], [0, 0, side * -0.12]);
+        plateShape(
+          [[side * 0.46, 1.1], [side * 0.58, 1.13], [side * 0.63, 0.88], [side * 0.54, 0.76], [side * 0.46, 0.82]],
+          shell,
           0.18,
           0.09
         );
-        capsule(0.095, 0.27, dark, [side * 0.49, 0.91, 0], [0, 0, side * -0.1]);
-        plate(
-          [[side * 0.42, 1.05], [side * 0.53, 1.08], [side * 0.58, 0.84], [side * 0.49, 0.73], [side * 0.42, 0.79]],
-          shell,
-          0.16,
-          0.08
+        sphere(0.115, edge, [side * 0.57, 0.72, 0.02], [1.1, 0.9, 1]);
+        sphere(0.13, plate, [side * 0.57, 0.72, 0.02], [1.05, 0.75, 0.9]);
+        capsule(0.1, 0.3, dark, [side * 0.6, 0.5, 0.02], [0, 0, side * -0.03]);
+        plateShape(
+          [[side * 0.48, 0.64], [side * 0.66, 0.64], [side * 0.69, 0.4], [side * 0.61, 0.33], [side * 0.47, 0.4]],
+          plate,
+          0.19,
+          0.11
         );
-        sphere(0.105, edge, [side * 0.52, 0.69, 0.015], [1, 0.85, 0.95]);
-        sphere(0.12, gold, [side * 0.52, 0.69, 0.015], [0.96, 0.7, 0.86]);
-        capsule(0.09, 0.28, dark, [side * 0.54, 0.48, 0.015], [0, 0, side * -0.025]);
-        plate(
-          [[side * 0.44, 0.61], [side * 0.61, 0.61], [side * 0.63, 0.39], [side * 0.56, 0.32], [side * 0.43, 0.38]],
-          gold,
-          0.17,
-          0.1
-        );
-        sphere(0.105, shell, [side * 0.55, 0.29, 0.04], [1, 0.82, 0.8]);
-        add(new THREE.BoxGeometry(0.15, 0.06, 0.19), edge, [side * 0.55, 0.24, 0.04]);
+        sphere(0.115, shell, [side * 0.6, 0.3, 0.04], [1.1, 0.85, 0.85]);
+        add(new THREE.BoxGeometry(0.17, 0.07, 0.21), edge, [side * 0.6, 0.25, 0.04]);
 
-        capsule(0.11, 0.25, dark, [side * 0.14, -0.08, 0]);
-        plate(
-          [[side * 0.06, 0.12], [side * 0.21, 0.13], [side * 0.25, -0.13], [side * 0.17, -0.29], [side * 0.06, -0.22]],
+        // Leg
+        capsule(0.12, 0.28, dark, [side * 0.15, -0.06, 0]);
+        plateShape(
+          [[side * 0.07, 0.14], [side * 0.23, 0.15], [side * 0.27, -0.12], [side * 0.19, -0.28], [side * 0.07, -0.21]],
           shell,
-          0.1,
-          0.1
+          0.11,
+          0.11
         );
-        plate(
-          [[side * 0.07, -0.21], [side * 0.17, -0.23], [side * 0.21, -0.34], [side * 0.13, -0.4], [side * 0.06, -0.34]],
-          gold,
-          0.15,
-          0.08
+        plateShape(
+          [[side * 0.08, -0.2], [side * 0.19, -0.22], [side * 0.23, -0.33], [side * 0.14, -0.39], [side * 0.07, -0.33]],
+          plate,
+          0.16,
+          0.09
         );
-        capsule(0.105, 0.26, dark, [side * 0.14, -0.48, -0.015]);
-        plate(
-          [[side * 0.07, -0.37], [side * 0.2, -0.39], [side * 0.21, -0.64], [side * 0.16, -0.76], [side * 0.06, -0.72]],
+        capsule(0.115, 0.28, dark, [side * 0.15, -0.46, -0.02]);
+        plateShape(
+          [[side * 0.08, -0.36], [side * 0.22, -0.38], [side * 0.23, -0.63], [side * 0.17, -0.75], [side * 0.07, -0.71]],
           shell,
-          0.12,
-          0.12
+          0.13,
+          0.13
         );
-        plate(
-          [[side * 0.085, -0.4], [side * 0.175, -0.41], [side * 0.18, -0.64], [side * 0.09, -0.68]],
-          gold,
-          0.25,
-          0.04
+        plateShape(
+          [[side * 0.095, -0.42], [side * 0.195, -0.43], [side * 0.2, -0.65], [side * 0.1, -0.69]],
+          plate,
+          0.27,
+          0.05
         );
-        add(new THREE.BoxGeometry(0.22, 0.12, 0.32), dark, [side * 0.14, -0.81, 0.05]);
-        add(new THREE.BoxGeometry(0.21, 0.035, 0.31), gold, [side * 0.14, -0.745, 0.08]);
+        add(new THREE.BoxGeometry(0.24, 0.13, 0.34), dark, [side * 0.15, -0.84, 0.06]);
+        add(new THREE.BoxGeometry(0.23, 0.04, 0.33), plate, [side * 0.15, -0.77, 0.09]);
 
         if (s.thrusters) {
-          add(new THREE.CylinderGeometry(0.07, 0.05, 0.16, 16), dark, [side * 0.14, -1.02, 0.02], [Math.PI / 2, 0, 0]);
-          add(new THREE.RingGeometry(0.045, 0.075, 16), reactor, [side * 0.14, -1.02, 0.18], [Math.PI / 2, 0, 0]);
+          add(new THREE.CylinderGeometry(0.08, 0.06, 0.18, 20), dark, [side * 0.15, -1.06, 0.03], [Math.PI / 2, 0, 0]);
+          add(new THREE.RingGeometry(0.05, 0.085, 20), reactor, [side * 0.15, -1.06, 0.21], [Math.PI / 2, 0, 0]);
         }
       }
     },
@@ -261,15 +268,15 @@ export default function ArmorModeler() {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#07111b");
     const camera = new THREE.PerspectiveCamera(36, element.clientWidth / Math.max(1, element.clientHeight), 0.1, 100);
-    camera.position.set(0.65, 0.1, 6.5);
-    camera.lookAt(0, 0.12, 0);
+    camera.position.set(0.7, 0.15, 7);
+    camera.lookAt(0, 0.15, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(element.clientWidth, element.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
+    renderer.toneMappingExposure = 1.1;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
@@ -277,7 +284,7 @@ export default function ArmorModeler() {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     scene.environment = pmrem.fromScene(room).texture;
-    scene.environmentIntensity = 0.18;
+    scene.environmentIntensity = 0.25;
     pmrem.dispose();
     room.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -287,16 +294,18 @@ export default function ArmorModeler() {
       }
     });
 
-    scene.add(new THREE.HemisphereLight(0x9adfff, 0x20101a, 1.4));
-    const key = new THREE.DirectionalLight(0xffe2b0, 3);
-    key.position.set(3, 5, 5);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+    const key = new THREE.DirectionalLight(0xffe2b0, 3.5);
+    key.position.set(4, 6, 4);
     key.castShadow = true;
+    key.shadow.mapSize.width = 2048;
+    key.shadow.mapSize.height = 2048;
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x65dfff, 1.5);
-    fill.position.set(-4, 1, 3);
+    const fill = new THREE.DirectionalLight(0x65dfff, 1.8);
+    fill.position.set(-5, 1, 3);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0x2869c5, 2.4);
-    rim.position.set(-3, 3, -4);
+    const rim = new THREE.DirectionalLight(0x2869c5, 2.8);
+    rim.position.set(-3, 4, -5);
     scene.add(rim);
 
     const group = new THREE.Group();
@@ -304,13 +313,7 @@ export default function ArmorModeler() {
     const stage = new THREE.Group();
     scene.add(stage);
 
-    let seed = 0;
-    const render = () => {
-      while (group.children.length) group.remove(group.children[0]);
-      while (stage.children.length) stage.remove(stage.children[0]);
-      buildArmor(scene, group, stage, state, seed);
-    };
-    render();
+    buildArmor(scene, group, stage, state);
 
     let down = false;
     let lastX = 0;
@@ -320,7 +323,7 @@ export default function ArmorModeler() {
         lastX = event.clientX;
         renderer.domElement.setPointerCapture(event.pointerId);
       } else if (event.type === "pointermove" && down) {
-        group.rotation.y += (event.clientX - lastX) * 0.009;
+        group.rotation.y += (event.clientX - lastX) * 0.008;
         lastX = event.clientX;
       } else down = false;
     };
@@ -375,7 +378,7 @@ export default function ArmorModeler() {
     const preset = PRESETS[Math.floor(Math.random() * PRESETS.length)];
     const jitter = (c: string) => {
       const color = new THREE.Color(c);
-      color.offsetHSL((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.15);
+      color.offsetHSL((Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.1);
       return `#${color.getHexString()}`;
     };
     setTimeout(() => {
@@ -389,7 +392,7 @@ export default function ArmorModeler() {
         thrusters: Math.random() > 0.1,
       });
       setGenerating(false);
-    }, 300);
+    }, 250);
   };
 
   const exportGLB = async () => {
@@ -400,7 +403,7 @@ export default function ArmorModeler() {
       const exportStage = new THREE.Group();
       exportScene.add(exportGroup);
       exportScene.add(exportStage);
-      buildArmor(exportScene, exportGroup, exportStage, state, 0);
+      buildArmor(exportScene, exportGroup, exportStage, state);
 
       const exporter = new GLTFExporter();
       const gltf = await exporter.parseAsync(exportScene);
@@ -429,11 +432,11 @@ export default function ArmorModeler() {
         </div>
         <div className="armor-drag">DRAG TO ROTATE</div>
         <div className="armor-toolbar">
-          <button className="toolbar-btn" onClick={randomize} disabled={generating} title="Generate new armor">
-            {generating ? <Play size={14} className="spin" /> : <Play size={14} />}
+          <button className="toolbar-btn" onClick={randomize} disabled={generating} title="Generate new armor variant">
+            {generating ? <RefreshCw size={14} className="spin" /> : <Play size={14} />}
             <span>GENERATE</span>
           </button>
-          <button className="toolbar-btn" onClick={exportGLB} disabled={exporting} title="Export GLB">
+          <button className="toolbar-btn" onClick={exportGLB} disabled={exporting} title="Export GLB model">
             {exporting ? <Save size={14} className="spin" /> : <Download size={14} />}
             <span>EXPORT GLB</span>
           </button>
