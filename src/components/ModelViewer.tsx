@@ -12,8 +12,8 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#08111b");
     const camera = new THREE.PerspectiveCamera(34, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
-    camera.position.set(0, armor ? .62 : 0, armor ? 4.25 : 5.6);
-    camera.lookAt(0, armor ? .62 : 0, 0);
+    camera.position.set(0, armor ? .55 : 0, armor ? 5.4 : 5.6);
+    camera.lookAt(0, armor ? .36 : 0, 0);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(element.clientWidth, element.clientHeight);
@@ -134,7 +134,7 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     let frame = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
-      if (!dragged) group.rotation.y += .003;
+      if (!dragged) group.rotation.y += .00045;
       renderer.render(scene, camera);
     };
     animate();

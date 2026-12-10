@@ -20,7 +20,7 @@ export default defineHandler(async (event) => {
     title = "Opening the command channel";
   } else if (/black hole/.test(lower)) {
     topic = "Astrophysics";
-    content = "A black hole forms when enough mass is compressed inside its Schwarzschild radius. In the usual stellar route, a massive star exhausts its nuclear fuel; its core collapses, and if the remnant is too massive for neutron pressure to support, collapse continues. The event horizon is the boundary beyond which light cannot escape.";
+    content = "A black hole forms when a large mass collapses inside its Schwarzschild radius. For a massive star, fusion eventually stops supporting the core. If the remnant is too massive for neutron pressure to halt the collapse, an event horizon forms; beyond it, even light cannot escape. A rather difficult destination to leave.";
     formula = "rₛ = 2GM / c²";
     title = "How a black hole forms";
   } else if (/escape velocity/.test(lower)) {
