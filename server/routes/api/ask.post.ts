@@ -10,7 +10,7 @@ export default defineHandler(async (event) => {
 
   const lower = question.toLowerCase();
   let topic = "General";
-  let content = "The live reasoning service is not connected in this prototype, so I cannot give you a dependable answer to that particular question. It would be unwise to improvise facts. I can demonstrate the interface with a few prepared examples, or the application can be connected to an AI service.";
+  let content = "I'm afraid the live reasoning service is not connected in this prototype, sir. I would rather decline than present guesswork as fact. The prepared demonstrations remain available; a live AI service would be required for a dependable answer to this enquiry.";
   let formula = "PROTOTYPE MODE / LIVE REASONING OFFLINE";
   let title = "New enquiry";
 

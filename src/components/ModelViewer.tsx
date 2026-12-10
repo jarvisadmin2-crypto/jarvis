@@ -11,9 +11,9 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     if (!element) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#08111b");
-    const camera = new THREE.PerspectiveCamera(34, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
-    camera.position.set(0, armor ? .55 : 0, armor ? 5.4 : 5.6);
-    camera.lookAt(0, armor ? .36 : 0, 0);
+    const camera = new THREE.PerspectiveCamera(36, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
+    camera.position.set(0, 0, armor ? 6.1 : 5.6);
+    camera.lookAt(0, 0, 0);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(element.clientWidth, element.clientHeight);
@@ -28,9 +28,9 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     scene.add(rim);
     const group = new THREE.Group();
     scene.add(group);
-    const markPalette = mark.includes("SUPERIOR") ? ["#d5dce4", "#f1f5f6"] : mark.includes("DRAGON") ? ["#596a78", "#c28b53"] : ["#bd2838", "#d8a64d"];
-    const shell = new THREE.MeshStandardMaterial({ color: armor ? markPalette[0] : "#1489b8", metalness: .78, roughness: .25 });
-    const plate = new THREE.MeshStandardMaterial({ color: armor ? markPalette[1] : "#21d4ed", metalness: .8, roughness: .2 });
+    const markPalette = mark.includes("SUPERIOR") ? ["#d5dce4", "#f1f5f6"] : mark.includes("DRAGON") ? ["#596a78", "#c28b53"] : ["#c91d35", "#ffc85a"];
+    const shell = new THREE.MeshStandardMaterial({ color: armor ? markPalette[0] : "#1489b8", metalness: .62, roughness: .3 });
+    const plate = new THREE.MeshStandardMaterial({ color: armor ? markPalette[1] : "#21d4ed", metalness: .58, roughness: .28 });
     const dark = new THREE.MeshStandardMaterial({ color: "#182a3a", metalness: .75, roughness: .3 });
     const energy = new THREE.MeshBasicMaterial({ color: "#8af4ff" });
     const box = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
@@ -56,26 +56,69 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     if (armor) {
       group.scale.setScalar(1.35);
       group.position.y = -.67;
-      box(.56, .58, .34, shell, 0, .91, 0);
-      box(.49, .22, .35, plate, 0, .52, .02);
-      box(.68, .12, .37, shell, 0, 1.22, 0);
-      sphere(.22, shell, 0, 1.57, .02, .88, 1.05, .8);
-      box(.29, .2, .08, plate, 0, 1.55, .21);
-      box(.17, .024, .018, energy, 0, 1.57, .258);
+
+      const armorPlate = (points: [number, number][], material: THREE.Material, z: number, depth = .055) => {
+        const shape = new THREE.Shape();
+        shape.moveTo(points[0][0], points[0][1]);
+        points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
+        shape.closePath();
+        const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: .025, bevelThickness: .025 }), material);
+        mesh.position.z = z;
+        group.add(mesh);
+        return mesh;
+      };
+      const capsule = (radius: number, length: number, material: THREE.Material, x: number, y: number, z: number, rotation = 0) => {
+        const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 5, 12), material);
+        mesh.position.set(x, y, z);
+        mesh.rotation.z = rotation;
+        group.add(mesh);
+        return mesh;
+      };
+
+      // Flexible dark undersuit, with fitted plated armour over it.
+      capsule(.22, .75, dark, 0, .66, 0);
+      box(.3, .2, .3, dark, 0, .19, 0);
+      armorPlate([[-.29, 1.23], [-.23, 1.36], [.23, 1.36], [.29, 1.23], [.25, .91], [.18, .78], [-.18, .78], [-.25, .91]], shell, .12, .09);
+      armorPlate([[-.2, .78], [.2, .78], [.17, .52], [-.17, .52]], plate, .08, .06);
+      armorPlate([[-.13, .48], [.13, .48], [.2, .25], [.15, .12], [-.15, .12], [-.2, .25]], shell, .1, .08);
+      for (let i = 0; i < 3; i++) {
+        box(.28 - i * .025, .045, .22, dark, 0, .43 - i * .085, .02);
+      }
+
+      // Distinctive helmet, brow, faceplate and illuminated eye slits.
+      sphere(.235, shell, 0, 1.58, .015, .94, 1.05, .83);
+      armorPlate([[-.19, 1.66], [.19, 1.66], [.17, 1.49], [.11, 1.39], [-.11, 1.39], [-.17, 1.49]], plate, .18, .09);
+      armorPlate([[-.15, 1.7], [.15, 1.7], [.17, 1.64], [-.17, 1.64]], shell, .16, .05);
+      box(.105, .018, .018, energy, -.085, 1.59, .275);
+      box(.105, .018, .018, energy, .085, 1.59, .275);
+      armorPlate([[-.055, 1.55], [.055, 1.55], [.035, 1.45], [-.035, 1.45]], shell, .29, .025);
+
+      // Chest reactor, framed by sculpted chest plates.
       const chestShape = new THREE.Shape();
-      chestShape.moveTo(-.15, .12); chestShape.lineTo(.15, .12); chestShape.lineTo(0, -.15); chestShape.closePath();
+      chestShape.moveTo(-.105, .1); chestShape.lineTo(.105, .1); chestShape.lineTo(0, -.09); chestShape.closePath();
       const core = new THREE.Mesh(new THREE.ShapeGeometry(chestShape), energy);
-      core.position.set(0, .94, .177); group.add(core);
+      core.position.set(0, .99, .275); group.add(core);
       const coreFrame = new THREE.Mesh(new THREE.EdgesGeometry(new THREE.ShapeGeometry(chestShape)), new THREE.LineBasicMaterial({ color: "#e2ffff" }));
-      coreFrame.position.copy(core.position); coreFrame.scale.set(1.35, 1.35, 1); group.add(coreFrame);
+      coreFrame.position.copy(core.position); coreFrame.scale.set(1.4, 1.4, 1); group.add(coreFrame);
+      armorPlate([[-.26, 1.21], [-.12, 1.28], [-.13, 1.12], [-.22, 1.02], [-.29, 1.12]], plate, .23, .035);
+      armorPlate([[.26, 1.21], [.12, 1.28], [.13, 1.12], [.22, 1.02], [.29, 1.12]], plate, .23, .035);
+
       for (const side of [-1, 1]) {
-        sphere(.19, plate, side * .43, 1.14, 0, 1.2, .85, .9);
-        limb(new THREE.Vector3(side * .48, 1.03, 0), new THREE.Vector3(side * .56, .67, .02), .105, shell);
-        sphere(.12, plate, side * .56, .68, .02, .9, .85, .85);
-        limb(new THREE.Vector3(side * .56, .65, .02), new THREE.Vector3(side * .57, .38, .05), .085, dark);
-        box(.19, .25, .24, shell, side * .18, .2, 0);
-        box(.17, .3, .22, plate, side * .18, -.08, .01);
-        box(.2, .12, .32, dark, side * .18, -.28, .04);
+        // Rounded pauldrons, articulated elbows, forearm gauntlets and hands.
+        sphere(.205, plate, side * .39, 1.2, 0, 1.18, .88, 1.05);
+        capsule(.095, .29, shell, side * .49, .94, 0, side * -.11);
+        sphere(.115, dark, side * .52, .73, .015, 1, 1, .9);
+        capsule(.105, .27, shell, side * .54, .52, .02, side * -.03);
+        capsule(.11, .16, plate, side * .55, .34, .04, side * -.03);
+        sphere(.09, dark, side * .55, .21, .04, 1, .8, .9);
+
+        // Layered thigh, knee and calf plates over the inner frame.
+        capsule(.12, .25, shell, side * .14, -.04, 0, side * -.025);
+        sphere(.125, plate, side * .14, -.24, .015, 1, .75, .9);
+        capsule(.115, .27, shell, side * .14, -.46, -.005, side * .015);
+        armorPlate([[side * .08, -.32], [side * .2, -.32], [side * .22, -.52], [side * .08, -.55]], plate, .09, .08);
+        box(.22, .12, .34, dark, side * .14, -.68, .04);
+        box(.2, .045, .35, plate, side * .14, -.62, .055);
       }
     } else {
       const outer = new THREE.Mesh(new THREE.TorusGeometry(.94, .045, 12, 96), plate);
