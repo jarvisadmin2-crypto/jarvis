@@ -124,6 +124,134 @@ function makePanelTextures() {
   return { roughTex, bumpTex };
 }
 
+// Custom torso: broad flat chest, defined pecs, segmented abs, narrow waist
+function buildTorsoGeo(bulk: number, cShell: THREE.Color, cPlate: THREE.Color, cDark: THREE.Color) {
+  const rows = 80;
+  const segs = 96;
+  const yMin = 1.32;
+  const yMax = 2.58;
+  const positions: number[] = [];
+  const cols: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const tmpC = new THREE.Color();
+  const gauss = (v: number, c: number, w: number) => Math.exp(-((v - c) * (v - c)) / (w * w));
+
+  const rings: [number, number, number][] = [
+    [1.32, -0.98, -0.715],
+    [1.44, -0.96, -0.825],
+    [1.56, -0.425, -0.815],
+    [1.66, -0.945, -0.835],
+    [1.76, -0.43, -0.325],
+    [1.86, -0.925, -0.815],
+    [1.96, -0.89, -0.85],
+    [2.06, -0.82, -0.02],
+    [2.16, -0.74, 0.00],
+    [2.26, -0.79, 0.00],
+    [2.36, -0.93, -0.815],
+    [2.46, -1.01, -0.52],
+    [2.58, -1.025, -0.845],
+  ];
+
+  const radiusAt = (y: number) => {
+    for (let i = 1; i < rings.length; i++) {
+      if (y <= rings[i][0]) {
+        const [y0, rx0, rz0] = rings[i - 1];
+        const [y1, rx1, rz1] = rings[i];
+        const t = (y - y0) / (y1 - y0);
+        const sm = t * t * (3 - 2 * t);
+        return { rx: rx0 + (rx1 - rx0) * sm, rz: rz0 + (rz1 - rz0) * sm };
+      }
+    }
+    const last = rings[rings.length - 1];
+    return { rx: last[1], rz: last[2] };
+  };
+
+  for (let i = 0; i <= rows; i++) {
+    const y = yMin + ((yMax - yMin) * i) / rows;
+    const { rx, rz } = radiusAt(y);
+    for (let j = 0; j <= segs; j++) {
+      const th = (j / segs) * Math.PI * 2;
+      const cosT = Math.cos(th);
+      const sinT = Math.sin(th);
+      let x = rx * bulk * cosT;
+      let z = rz * bulk * sinT;
+      const front = Math.max(0, sinT);
+
+      // Pec bulges — raised plates with carved separation
+      if (front > 0.05 && y > 1.98 && y < 2.48) {
+        for (const pcx of [-0.15, 0.15]) {
+          const g = gauss(x, pcx * bulk, 0.15 * bulk) * gauss(y, 2.26, 0.14);
+          z += 0.815 * bulk * g * Math.pow(front, 1.4);
+          const under = gauss(x, pcx * bulk, 0.14 * bulk) * gauss(y, 2.12, 0.045);
+          z -= 0.320 * under * Math.pow(front, 1.4);
+        }
+        const groove = Math.max(0, 1 - Math.abs(x) / (0.038 * bulk));
+        const yFade = THREE.MathUtils.smoothstep(y, 2.04, 2.12) * (1 - THREE.MathUtils.smoothstep(y, 2.38, 2.46));
+        z -= 0.312 * groove * yFade * front;
+      }
+
+      // Segmented abs — deep grooves between raised gold blocks
+      if (front > 0.05 && y > 1.66 && y < 2.04) {
+        for (const gy of [1.78, 1.9]) {
+          z -= 0.294 * gauss(y, gy, 0.152) * front;
+        }
+        for (const by of [1.72, 1.84, 1.97]) {
+          z += 0.146 * gauss(y, by, 0.174) * front;
+        }
+        const centre = Math.max(0, 1 - Math.abs(x) / (0.032 * bulk));
+        z -= 0.276 * centre * front;
+      }
+
+      positions.push(x, y, z);
+
+      tmpC.copy(cShell);
+      const absIn = THREE.MathUtils.smoothstep(y, 1.66, 1.72) * (1 - THREE.MathUtils.smoothstep(y, 2.0, 2.06));
+      tmpC.lerp(cPlate, absIn);
+      const waist = THREE.MathUtils.smoothstep(y, 1.58, 1.64) * (1 - THREE.MathUtils.smoothstep(y, 1.66, 1.72));
+      tmpC.lerp(cDark, waist * 0.9);
+      if (front > 0.3) {
+        for (const gy of [1.78, 1.9]) tmpC.lerp(cDark, 0.95 * gauss(y, gy, 0.152) * absIn);
+        const centre = Math.max(0, 1 - Math.abs(x) / (0.032 * bulk));
+        tmpC.lerp(cDark, 0.7 * centre * absIn);
+      }
+      cols.push(tmpC.r, tmpC.g, tmpC.b);
+      uvs.push((j / segs) * 3, ((y - yMin) / (yMax - yMin)) * 2);
+    }
+  }
+
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < segs; j++) {
+      const a = i * (segs + 1) + j;
+      const b = a + 1;
+      const c = a + segs + 1;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const botIdx = positions.length / 3;
+  positions.push(0, yMin - 0.04, 0);
+  cols.push(cShell.r, cShell.g, cShell.b);
+  uvs.push(0.5, 0);
+  for (let j = 0; j < segs; j++) indices.push(botIdx, j, j + 1);
+
+  const topIdx = positions.length / 3;
+  positions.push(0, yMax + 0.02, 0);
+  cols.push(cShell.r, cShell.g, cShell.b);
+  uvs.push(0.5, 2);
+  const topStart = rows * (segs + 1);
+  for (let j = 0; j < segs; j++) indices.push(topIdx, topStart + j + 1, topStart + j);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export default function ArmorModeler() {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<BuildState>(DEFAULT_STATE);
@@ -285,63 +413,30 @@ export default function ArmorModeler() {
       stage.add(floor);
 
       // ========================================================================
-      // TORSO — assembled plates, not a smooth barrel
+      // TORSO — integrated geometry with plate divisions
       // ========================================================================
-      const torso = new THREE.Group();
-      group.add(torso);
+      add(buildTorsoGeo(bulk, cShell, cPlate, cDark), bodyMat, [0, 0, 0]);
 
-      // Upper chest shell — wide, slightly flattened, red
-      const chestShell = addTo(torso, new THREE.SphereGeometry(0.36 * bulk, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.55), shellDS, [0, 2.05, 0.14 * bulk]);
-      chestShell.scale.set(1.45, 0.92, 0.72);
-
-      // Pec plates — two raised red plates with dark separation
-      for (const px of [-0.145, 0.145]) {
-        const pec = addTo(torso, new RoundedBoxGeometry(0.185 * bulk, 0.28 * bulk, 0.06, 4, 0.025), shellMat, [px * bulk, 2.22, 0.22 * bulk]);
-        pec.scale.set(1.0, 1.0, 0.85);
-      }
-      // Centre chest groove
-      addTo(torso, new RoundedBoxGeometry(0.03 * bulk, 0.32 * bulk, 0.02, 4, 0.01), darkMat, [0, 2.22, 0.24 * bulk]);
-
-      // Segmented abs — gold plates with deep dark grooves between them
-      const absY = 1.82;
-      for (let i = 0; i < 6; i++) {
-        const ax = (i - 2.5) * 0.125 * bulk;
-        const aw = 0.115 * bulk;
-        const ah = 0.15 * bulk;
-        const ab = addTo(torso, new RoundedBoxGeometry(aw, ah, 0.05, 4, 0.02), plateMat, [ax, absY, 0.24 * bulk]);
-        ab.scale.set(1.0, 0.88, 1.0);
-      }
-      // Deep horizontal grooves between abs blocks
-      for (const gy of [1.74, 1.9]) {
-        addTo(torso, new RoundedBoxGeometry(0.36 * bulk, 0.026, 0.018, 4, 0.01), darkMat, [0, gy, 0.25 * bulk]);
-      }
-      // Centre ab line
-      addTo(torso, new RoundedBoxGeometry(0.022, 0.2, 0.018, 4, 0.01), darkMat, [0, absY, 0.25 * bulk]);
-
-      // Waist band — dark, below abs
-      addTo(torso, new THREE.TorusKnotGeometry(0.295 * bulk, 0.034, 64, 16), darkMat, [0, 1.64, 0.23 * bulk], [Math.PI / 2, 0, 0]);
+      // Waist band — dark torus below abs
+      add(new THREE.TorusKnotGeometry(0.295 * bulk, 0.034, 64, 16), darkMat, [0, 1.64, 0.23 * bulk], [Math.PI / 2, 0, 0]);
       // Belt buckle
-      rbox(torso, 0.115, 0.06, 0.035, 0.012, plateMat, [0, 1.64, 0.265 * bulk]);
+      rbox(group, 0.115, 0.06, 0.035, 0.012, plateMat, [0, 1.64, 0.265 * bulk]);
 
-      // Codpiece — flattened plate below waist
-      const cod = addTo(torso, new RoundedBoxGeometry(0.24 * bulk, 0.15 * bulk, 0.13, 4, 0.03), shellMat, [0, 1.48, 0.17 * bulk]);
+      // Codpiece
+      const cod = addTo(group, new RoundedBoxGeometry(0.24 * bulk, 0.15 * bulk, 0.13, 4, 0.03), shellMat, [0, 1.48, 0.17 * bulk]);
       cod.scale.set(1.0, 0.78, 0.92);
 
       // ========================================================================
-      // BACKPACK — proper assembly, not a ring
+      // BACKPACK — proper assembly
       // ========================================================================
       const pack = new THREE.Group();
       pack.position.set(0, 2.06, -0.26 * bulk);
       group.add(pack);
-      // Main housing
       rbox(pack, 0.44 * bulk, 0.56, 0.18, 0.05, darkMat, [0, 0, 0]);
-      // Gold back plate
       rbox(pack, 0.32 * bulk, 0.42, 0.035, 0.012, plateMat, [0, 0.02, -0.095]);
-      // Vents
       for (let i = 0; i < 3; i++) {
         rbox(pack, 0.22 * bulk, 0.03, 0.018, 0.006, edgeMat, [0, 0.13 - i * 0.115, -0.11]);
       }
-      // Side thrusters
       for (const side of [-1, 1]) {
         addTo(pack, new THREE.CapsuleGeometry(0.055, 0.36, 8, 20), plateMat, [side * 0.26 * bulk, 0.02, -0.02]);
         const pod = addTo(pack, new THREE.CylinderGeometry(0.062, 0.07, 0.22, 24), darkMat, [side * 0.13 * bulk, 0.36, -0.03], [0.45, 0, 0]);
@@ -388,51 +483,38 @@ export default function ArmorModeler() {
       headG.rotation.x = 0.03;
       group.add(headG);
 
-      // Cranium — wide, flat-topped
+      // Cranium — much wider, flatter top
       const craniumProfile: [number, number][] = [
-        [0.02, -0.23], [0.115, -0.225], [0.165, -0.185], [0.195, -0.12], [0.21, -0.03],
-        [0.215, 0.06], [0.208, 0.145], [0.185, 0.215], [0.15, 0.28], [0.1, 0.325], [0.04, 0.35], [0.005, 0.355],
+        [0.02, -0.24], [0.12, -0.235], [0.175, -0.195], [0.205, -0.13], [0.22, -0.04],
+        [0.225, 0.06], [0.218, 0.15], [0.195, 0.22], [0.16, 0.285], [0.11, 0.33], [0.045, 0.355], [0.005, 0.36],
       ];
       for (const p of craniumProfile) {
-        if (p[1] > 0.19) p[1] = 0.19 + (p[1] - 0.19) * 0.35;
+        if (p[1] > 0.2) p[1] = 0.2 + (p[1] - 0.2) * 0.3;
       }
       const craniumGeo = new THREE.LatheGeometry(craniumProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64);
       const cranium = addTo(headG, craniumGeo, shellMat, [0, 0, 0]);
-      cranium.scale.set(1.08, 0.86, 1.0);
+      cranium.scale.set(1.15, 0.82, 1.0);
 
       // Faceplate — large gold piece covering the face
       const faceProfile: [number, number][] = [
-        [0.12, -0.215], [0.17, -0.175], [0.2, -0.105], [0.215, -0.03], [0.22, 0.06], [0.213, 0.145], [0.2, 0.195], [0.18, 0.23],
+        [0.125, -0.225], [0.175, -0.185], [0.205, -0.115], [0.22, -0.04], [0.225, 0.06], [0.218, 0.15], [0.205, 0.205], [0.185, 0.24],
       ];
-      const faceGeo = new THREE.LatheGeometry(faceProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64, -1.6, 3.2);
+      const faceGeo = new THREE.LatheGeometry(faceProfile.map(([r, y]) => new THREE.Vector2(r, y)), 64, -1.65, 3.3);
       const faceplate = addTo(headG, faceGeo, plateDS, [0, 0, 0]);
-      faceplate.scale.set(1.0, 0.86, 1.0);
+      faceplate.scale.set(1.05, 0.82, 1.0);
 
-      // Eye slits — dark recessed boxes with angled glow
       for (const side of [-1, 1]) {
         const eyeSocket = addTo(headG, new THREE.BoxGeometry(0.12, 0.044, 0.014), darkMat, [side * 0.102, 0.06, 0.198], [-0.15, side * -0.38, side * 0.34]);
         const eye = addTo(headG, new THREE.PlaneGeometry(0.1, 0.03), reactorMat, [side * 0.102, 0.06, 0.205], [-0.15, side * -0.38, side * 0.34]);
         eye.castShadow = false;
-      }
-
-      // Ear discs
-      for (const side of [-1, 1]) {
         addTo(headG, new THREE.CylinderGeometry(0.058, 0.058, 0.034, 28), plateMat, [side * 0.215, 0.0, 0], [0, 0, Math.PI / 2]);
-      }
-
-      // Jaw side vents
-      for (const side of [-1, 1]) {
         addTo(headG, new THREE.BoxGeometry(0.014, 0.055, 0.032), edgeMat, [side * 0.14, -0.085, 0.13], [0, side * -0.6, 0]);
       }
 
-      // Nose ridge
       addTo(headG, new THREE.BoxGeometry(0.024, 0.11, 0.018), plateMat, [0, 0.0, 0.206], [0.14, 0, 0]);
-      // Mouth slit
       addTo(headG, new THREE.BoxGeometry(0.09, 0.014, 0.012), edgeMat, [0, -0.115, 0.184], [0.35, 0, 0]);
-      // Chin vent
       addTo(headG, new THREE.BoxGeometry(0.05, 0.02, 0.01), edgeMat, [0, -0.162, 0.17], [0.5, 0, 0]);
 
-      // Dragon Slayer: horns + centre fin
       if (dragon) {
         for (const side of [-1, 1]) {
           addTo(headG, new THREE.ConeGeometry(0.04, 0.26, 20), plateMat, [side * 0.15, 0.3, -0.02], [-0.25, 0, side * -0.55]);
@@ -441,7 +523,7 @@ export default function ArmorModeler() {
       }
 
       // ========================================================================
-      // Limb helpers — lathe profiles with muscle bulge deform
+      // Limb helpers
       // ========================================================================
       const limbLathe = (profile: [number, number][], radiusScale: number, bulge?: { y: number; w: number; amt: number; front: boolean }) => {
         const pts = profile.map(([r, y]) => new THREE.Vector2(r * radiusScale, y));
@@ -474,7 +556,6 @@ export default function ArmorModeler() {
         armG.rotation.z = side * 0.05;
         group.add(armG);
 
-        // Pauldron — layered spherical caps + gold rim trim
         const pR = 0.165 * bulk;
         const pTheta = Math.PI * 0.55;
         const pauldron = addTo(armG, new THREE.SphereGeometry(pR, 56, 28, 0, Math.PI * 2, 0, pTheta), shellDS, [side * 0.02, 0.04, 0], [0, 0, side * -0.14]);
@@ -485,11 +566,9 @@ export default function ArmorModeler() {
         const lame = addTo(armG, new THREE.SphereGeometry(pR * 0.94, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.42), shellDS, [side * 0.02, -0.045, 0], [0, 0, side * -0.14]);
         lame.scale.set(1.12, 0.82, 1.02);
 
-        // Shoulder joint + upper arm
         ball(armG, 0.115 * limbBulk, darkMat, [0, -0.02, 0]);
         addTo(armG, limbLathe(upperArmProfile, limbBulk, { y: -0.16, w: 0.1, amt: 0.02, front: true }), shellMat, [side * 0.015, -0.02, 0]);
 
-        // Elbow + forearm gauntlet
         const elbowG = new THREE.Group();
         elbowG.position.set(side * 0.02, -0.54, 0);
         elbowG.rotation.x = -0.14;
@@ -498,7 +577,6 @@ export default function ArmorModeler() {
         addTo(elbowG, limbLathe(forearmProfile, limbBulk, { y: -0.24, w: 0.12, amt: 0.012, front: true }), plateMat, [0, 0, 0]);
         addTo(elbowG, new THREE.TorusGeometry(0.096 * limbBulk, 0.015, 12, 40), darkMat, [0, -0.48, 0], [Math.PI / 2, 0, 0]);
 
-        // Fist
         const fistG = new THREE.Group();
         fistG.position.set(0, -0.58, 0.005);
         fistG.rotation.x = -0.12;
@@ -515,7 +593,6 @@ export default function ArmorModeler() {
           palm.castShadow = false;
         }
 
-        // War Machine: shoulder weapon pod
         if (war) {
           rbox(armG, 0.16, 0.12, 0.36, 0.03, darkMat, [side * 0.03, 0.19, -0.02]);
           for (let i = 0; i < 3; i++) {
@@ -532,13 +609,10 @@ export default function ArmorModeler() {
         const legX = 0.17 * bulk;
         ball(group, 0.13 * limbBulk, darkMat, [side * legX, 1.5, 0]);
         addTo(group, limbLathe(thighProfile, limbBulk, { y: -0.2, w: 0.12, amt: 0.022, front: true }), shellMat, [side * legX, 1.52, 0]);
-        // Knee joint + plate
         ball(group, 0.098 * limbBulk, darkMat, [side * legX, 0.97, 0.01]);
         ball(group, 0.092 * limbBulk, shellMat, [side * legX, 0.97, 0.06], [1.05, 0.9, 0.45]);
-        // Shin with calf bulge
         addTo(group, limbLathe(shinProfile, limbBulk, { y: -0.18, w: 0.11, amt: 0.024, front: false }), plateMat, [side * legX, 0.99, 0]);
         ball(group, 0.078 * limbBulk, darkMat, [side * legX, 0.36, 0]);
-        // Boot
         const bootG = new THREE.Group();
         bootG.position.set(side * legX, 0, 0);
         group.add(bootG);
