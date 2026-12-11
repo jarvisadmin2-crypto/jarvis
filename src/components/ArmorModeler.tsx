@@ -319,7 +319,7 @@ export default function ArmorModeler() {
       addTo(torso, new RoundedBoxGeometry(0.02, 0.18, 0.015, 4, 0.008), darkMat, [0, absY, 0.245 * bulk]);
 
       // Waist band — dark, sits below abs
-      addTo(torso, new TorusKnotGeometry(0.285 * bulk, 0.032, 64, 16), darkMat, [0, 1.62, 0.22 * bulk], [Math.PI / 2, 0, 0]);
+      addTo(torso, new THREE.TorusKnotGeometry(0.285 * bulk, 0.032, 64, 16), darkMat, [0, 1.62, 0.22 * bulk], [Math.PI / 2, 0, 0]);
       // Belt buckle
       rbox(torso, 0.11, 0.055, 0.03, 0.012, plateMat, [0, 1.62, 0.255 * bulk]);
 
