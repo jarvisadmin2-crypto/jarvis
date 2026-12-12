@@ -135,6 +135,7 @@ export default function ArmorModeler() {
   const [modelUrl, setModelUrl] = useState("");
   const [modelInput, setModelInput] = useState("");
   const [modelError, setModelError] = useState("");
+  const [foundModels, setFoundModels] = useState<File[]>([]);
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const importedModelRef = useRef<THREE.Group | null>(null);
@@ -747,8 +748,29 @@ export default function ArmorModeler() {
     }, undefined, () => {
       if (!cancelled) setModelError("Could not load that file. Use a public direct .glb or .gltf download URL.");
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (modelUrl.startsWith("blob:")) URL.revokeObjectURL(modelUrl);
+    };
   }, [modelUrl]);
+
+  const scanModelFiles = (files: FileList | null) => {
+    const models = Array.from(files || []).filter((file) => file.name.toLowerCase().endsWith(".glb"));
+    setFoundModels(models);
+    setModelError(models.length ? "" : "No .glb models found. Download a GLB model and scan again.");
+    if (models.length) {
+      const preferred = models.find((file) => /iron|armor|armour|suit/i.test(file.name)) || models[0];
+      setModelInput(preferred.name);
+      setModelUrl(URL.createObjectURL(preferred));
+    }
+  };
+
+  const chooseFoundModel = (name: string) => {
+    const file = foundModels.find((item) => item.name === name);
+    if (!file) return;
+    setModelInput(file.name);
+    setModelUrl(URL.createObjectURL(file));
+  };
 
   const loadModel = () => {
     try {
@@ -853,13 +875,20 @@ export default function ArmorModeler() {
       <div className="armor-controls">
         <div className="control-group model-source">
           <div className="control-label">REAL MODEL <span>PUBLIC GLB / GLTF LINK</span></div>
+          <label className="model-scan">
+            SCAN DOWNLOADED MODEL FILES
+            <input type="file" accept=".glb,model/gltf-binary" multiple onChange={(event) => scanModelFiles(event.target.files)} />
+          </label>
+          {foundModels.length > 0 && <select className="model-found-list" aria-label="Choose a discovered model" value={modelInput} onChange={(event) => chooseFoundModel(event.target.value)}>
+            {foundModels.map((file, index) => <option key={`${file.name}-${index}`} value={file.name}>{file.name}</option>)}
+          </select>}
           <div className="model-source-row">
-            <input aria-label="Direct 3D model URL" value={modelInput} onChange={(event) => setModelInput(event.target.value)} placeholder="Paste a direct .glb or .gltf URL" />
-            <button className="save-build" onClick={loadModel}>LOAD MODEL</button>
+            <input aria-label="Direct 3D model URL" value={modelInput} onChange={(event) => setModelInput(event.target.value)} placeholder="Or paste a direct .glb/.gltf URL" />
+            <button className="save-build" onClick={loadModel}>LOAD LINK</button>
           </div>
-          {modelUrl && <button className="model-restore" onClick={() => { setModelUrl(""); setModelInput(""); setModelError(""); }}>RESTORE BUILT-IN SUIT</button>}
+          {modelUrl && <button className="model-restore" onClick={() => { setModelUrl(""); setModelInput(""); setModelError(""); setFoundModels([]); }}>RESTORE BUILT-IN SUIT</button>}
           {modelError && <p className="model-error">{modelError}</p>}
-          <a className="model-search" href="https://makerworld.com/en/search/models?keyword=iron%20man" target="_blank" rel="noreferrer">FIND A MODEL ON MAKERWORLD ↗</a>
+          <a className="model-search" href="https://makerworld.com/en/search/models?keyword=iron%20man" target="_blank" rel="noreferrer">FIND MODELS ON MAKERWORLD ↗</a>
         </div>
         <div className="control-group">
           <div className="control-label">ARMOUR PRESET</div>

@@ -1,32 +1,33 @@
-.model-source-row {
-  display: flex;
-  gap: 7px;
-  margin-top: 10px;
+.model-scan {
+  display: block;
+  margin-top: 9px;
+  padding: 9px;
+  border: 1px dashed #27748a;
+  color: #8ce8f4;
+  font: 9px 'Share Tech Mono', monospace;
+  letter-spacing: .5px;
+  cursor: pointer;
 }
-
-.model-source-row input {
-  min-width: 0;
-  flex: 1;
+.model-scan input { display: block; width: 100%; margin-top: 7px; color: #9bb3bf; font: 9px 'Share Tech Mono', monospace; }
+.model-found-list {
+  width: 100%;
+  margin-top: 8px;
   padding: 8px;
   border: 1px solid #245065;
-  border-radius: 3px;
   background: #081722;
   color: #d7f4f7;
   font: 10px 'Share Tech Mono', monospace;
 }
-
+.model-source-row { display: flex; gap: 7px; margin-top: 10px; }
+.model-source-row input {
+  min-width: 0; flex: 1; padding: 8px; border: 1px solid #245065; border-radius: 3px;
+  background: #081722; color: #d7f4f7; font: 10px 'Share Tech Mono', monospace;
+}
 .model-source-row input::placeholder { color: #7892a0; }
 .model-source .save-build { flex: 0 0 auto; }
 .model-restore, .model-search {
-  display: inline-block;
-  margin-top: 9px;
-  border: 0;
-  background: transparent;
-  color: #78dce9;
-  font: 9px 'Share Tech Mono', monospace;
-  letter-spacing: .5px;
-  cursor: pointer;
-  text-decoration: none;
+  display: inline-block; margin-top: 9px; border: 0; background: transparent; color: #78dce9;
+  font: 9px 'Share Tech Mono', monospace; letter-spacing: .5px; cursor: pointer; text-decoration: none;
 }
 .model-search { margin-left: 10px; }
 .model-error { color: #ff9b9b; font: 10px 'Share Tech Mono', monospace; }
