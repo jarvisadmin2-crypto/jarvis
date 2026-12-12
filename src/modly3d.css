@@ -1,0 +1,67 @@
+.modly-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 620px;
+  height: min(76vh, 900px);
+  overflow: hidden;
+  border: 1px solid #1e4555;
+  border-radius: 12px;
+  background: #07131d;
+}
+
+.modly-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #1e4555;
+}
+
+.modly-eyebrow {
+  color: #75d9e7;
+  font: 9px 'Share Tech Mono', monospace;
+  letter-spacing: 1.3px;
+}
+
+.modly-header h2 {
+  margin: 3px 0 0;
+  color: #e5f8fa;
+  font-size: 18px;
+}
+
+.modly-header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid #27748a;
+  border-radius: 6px;
+  color: #9deaf3;
+  font: 9px 'Share Tech Mono', monospace;
+  letter-spacing: .6px;
+  text-decoration: none;
+}
+
+.modly-header a:hover { background: #0d2533; }
+
+.modly-frame {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.modly-note {
+  margin: 0;
+  padding: 9px 14px;
+  color: #9bb3bf;
+  font: 10px 'Share Tech Mono', monospace;
+}
+
+@media (max-width: 700px) {
+  .modly-shell { height: 72vh; min-height: 540px; }
+  .modly-header { align-items: flex-start; flex-direction: column; }
+}
