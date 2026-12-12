@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { Play, Download, Save, RefreshCw } from "lucide-react";
+import "@/model-source.css";
 
 type ArmorPreset = {
   id: string;
@@ -130,8 +132,12 @@ export default function ArmorModeler() {
   const [generating, setGenerating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
+  const [modelUrl, setModelUrl] = useState("");
+  const [modelInput, setModelInput] = useState("");
+  const [modelError, setModelError] = useState("");
 
   const sceneRef = useRef<THREE.Scene | null>(null);
+  const importedModelRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const groupRef = useRef<THREE.Group | null>(null);
@@ -702,9 +708,61 @@ export default function ArmorModeler() {
   }, []);
 
   useEffect(() => {
-    buildArmor(state);
-    fitCamera();
-  }, [state, buildArmor, fitCamera]);
+    if (!modelUrl) {
+      buildArmor(state);
+      fitCamera();
+    }
+  }, [state, buildArmor, fitCamera, modelUrl]);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const group = groupRef.current;
+    if (!scene || !group) return;
+    let cancelled = false;
+    if (!modelUrl) {
+      if (importedModelRef.current) scene.remove(importedModelRef.current);
+      importedModelRef.current = null;
+      group.visible = true;
+      return;
+    }
+    setModelError("");
+    new GLTFLoader().load(modelUrl, ({ scene: model }) => {
+      if (cancelled) return;
+      if (importedModelRef.current) scene.remove(importedModelRef.current);
+      model.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      const scale = 2.6 / Math.max(size.x, size.y, size.z, 0.001);
+      model.scale.setScalar(scale);
+      model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+      scene.add(model);
+      importedModelRef.current = model;
+      group.visible = false;
+      const camera = cameraRef.current;
+      if (camera) {
+        camera.position.set(0.4, 1.25, 4.4);
+        camera.lookAt(0, 1.15, 0);
+      }
+    }, undefined, () => {
+      if (!cancelled) setModelError("Could not load that file. Use a public direct .glb or .gltf download URL.");
+    });
+    return () => { cancelled = true; };
+  }, [modelUrl]);
+
+  const loadModel = () => {
+    try {
+      const url = new URL(modelInput.trim());
+      if (url.protocol !== "https:" || !/\.(glb|gltf)$/i.test(url.pathname)) {
+        setModelError("Use an HTTPS direct .glb or .gltf file link.");
+        return;
+      }
+      setModelError("");
+      setModelUrl(url.href);
+    } catch {
+      setModelError("Paste a valid public model file URL.");
+    }
+  };
 
   const applyPreset = (preset: ArmorPreset) => {
     setState({ ...state, preset, shell: preset.shell, plate: preset.plate, dark: preset.dark, energy: preset.energy, bulkJitter: 1 });
@@ -793,6 +851,16 @@ export default function ArmorModeler() {
       </div>
 
       <div className="armor-controls">
+        <div className="control-group model-source">
+          <div className="control-label">REAL MODEL <span>PUBLIC GLB / GLTF LINK</span></div>
+          <div className="model-source-row">
+            <input aria-label="Direct 3D model URL" value={modelInput} onChange={(event) => setModelInput(event.target.value)} placeholder="Paste a direct .glb or .gltf URL" />
+            <button className="save-build" onClick={loadModel}>LOAD MODEL</button>
+          </div>
+          {modelUrl && <button className="model-restore" onClick={() => { setModelUrl(""); setModelInput(""); setModelError(""); }}>RESTORE BUILT-IN SUIT</button>}
+          {modelError && <p className="model-error">{modelError}</p>}
+          <a className="model-search" href="https://makerworld.com/en/search/models?keyword=iron%20man" target="_blank" rel="noreferrer">FIND A MODEL ON MAKERWORLD ↗</a>
+        </div>
         <div className="control-group">
           <div className="control-label">ARMOUR PRESET</div>
           <div className="preset-list">
