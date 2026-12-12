@@ -200,14 +200,14 @@ export default function ArmorModeler() {
       const { roughTex, bumpTex } = makePanelTextures();
 
       const bodyMat = new THREE.MeshPhysicalMaterial({
-        vertexColors: true, metalness: 0.62, roughness: 0.48,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.16,
-        clearcoat: 0.48, clearcoatRoughness: 0.24, envMapIntensity: 1.1,
+        vertexColors: true, metalness: 0.52, roughness: 0.62,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.08,
+        clearcoat: 0.24, clearcoatRoughness: 0.36, envMapIntensity: 0.8,
       });
       const shellMat = new THREE.MeshPhysicalMaterial({
-        color: shellC, metalness: 0.68, roughness: 0.42,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.16,
-        clearcoat: 0.62, clearcoatRoughness: 0.2, envMapIntensity: 1.1,
+        color: shellC, metalness: 0.58, roughness: 0.56,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.08,
+        clearcoat: 0.34, clearcoatRoughness: 0.32, envMapIntensity: 0.85,
       });
       const shellDS = shellMat.clone();
       shellDS.side = THREE.DoubleSide;
@@ -291,8 +291,8 @@ export default function ArmorModeler() {
       group.add(torso);
 
       // Upper chest shell — wide, slightly flattened, red
-      const chestShell = addTo(torso, new THREE.SphereGeometry(0.36 * bulk, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.55), shellDS, [0, 2.05, 0.14 * bulk]);
-      chestShell.scale.set(1.45, 0.92, 0.72);
+      const chestShell = addTo(torso, new THREE.SphereGeometry(0.31 * bulk, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.7), shellDS, [0, 2.05, 0.14 * bulk]);
+      chestShell.scale.set(1.3, 0.82, 0.62);
 
       // Pec plates — two raised red plates with dark separation
       for (const px of [-0.145, 0.145]) {
@@ -384,7 +384,7 @@ export default function ArmorModeler() {
       // HELMET — wide cranium, large gold faceplate
       // ========================================================================
       const headG = new THREE.Group();
-      headG.position.set(0, 2.76, 0.02);
+      headG.position.set(0, 2.68, 0.02);
       headG.rotation.x = 0.03;
       group.add(headG);
 
@@ -578,7 +578,7 @@ export default function ArmorModeler() {
     renderer.setSize(element.clientWidth, element.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 0.92;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
