@@ -19,8 +19,8 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     let cancelled = false;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#07111b");
-    const camera = new THREE.PerspectiveCamera(36, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
+    scene.background = new THREE.Color("#050c16");
+    const camera = new THREE.PerspectiveCamera(34, element.clientWidth / Math.max(1, element.clientHeight), .1, 100);
     camera.position.set(armor ? .65 : 0, armor ? .1 : 0, armor ? 6.5 : 5.6);
     camera.lookAt(0, armor ? .12 : 0, 0);
 
@@ -29,14 +29,14 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
     renderer.setSize(element.clientWidth, element.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = .9;
+    renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     element.appendChild(renderer.domElement);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     scene.environment = pmrem.fromScene(room).texture;
-    scene.environmentIntensity = .16;
+    scene.environmentIntensity = .42;
     pmrem.dispose();
     room.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -246,18 +246,22 @@ export default function ModelViewer({ armor = false, mark = "MK-III" }: Props) {
       if (event.type === "pointerdown") {
         down = true;
         lastX = event.clientX;
+        lastInteraction = performance.now();
         renderer.domElement.setPointerCapture(event.pointerId);
       } else if (event.type === "pointermove" && down) {
         group.rotation.y += (event.clientX - lastX) * .009;
         lastX = event.clientX;
+        lastInteraction = performance.now();
       } else down = false;
     };
     renderer.domElement.addEventListener("pointerdown", pointer);
     renderer.domElement.addEventListener("pointermove", pointer);
     renderer.domElement.addEventListener("pointerup", pointer);
     let frame = 0;
+    let lastInteraction = performance.now();
     const animate = () => {
       frame = requestAnimationFrame(animate);
+      if (!down && performance.now() - lastInteraction > 1800 && !uploadedModel) group.rotation.y += .0022;
       renderer.render(scene, camera);
     };
     animate();

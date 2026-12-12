@@ -200,21 +200,21 @@ export default function ArmorModeler() {
       const { roughTex, bumpTex } = makePanelTextures();
 
       const bodyMat = new THREE.MeshPhysicalMaterial({
-        vertexColors: true, metalness: 0.55, roughness: 1.0,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.55,
-        clearcoat: 0.18, clearcoatRoughness: 0.5, envMapIntensity: 0.7,
+        vertexColors: true, metalness: 0.62, roughness: 0.48,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.16,
+        clearcoat: 0.48, clearcoatRoughness: 0.24, envMapIntensity: 1.1,
       });
       const shellMat = new THREE.MeshPhysicalMaterial({
-        color: shellC, metalness: 0.6, roughness: 1.0,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.55,
-        clearcoat: 0.18, clearcoatRoughness: 0.5, envMapIntensity: 0.7,
+        color: shellC, metalness: 0.68, roughness: 0.42,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.16,
+        clearcoat: 0.62, clearcoatRoughness: 0.2, envMapIntensity: 1.1,
       });
       const shellDS = shellMat.clone();
       shellDS.side = THREE.DoubleSide;
       const plateMat = new THREE.MeshPhysicalMaterial({
-        color: plateC, metalness: 1.0, roughness: 0.6,
-        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.5,
-        clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 1.0,
+        color: plateC, metalness: 0.82, roughness: 0.34,
+        roughnessMap: roughTex, bumpMap: bumpTex, bumpScale: 0.12,
+        clearcoat: 0.58, clearcoatRoughness: 0.2, envMapIntensity: 1.2,
       });
       const plateDS = plateMat.clone();
       plateDS.side = THREE.DoubleSide;
@@ -597,8 +597,8 @@ export default function ArmorModeler() {
       }
     });
 
-    scene.add(new THREE.HemisphereLight(0xbdd7ff, 0x1a1208, 0.35));
-    const key = new THREE.DirectionalLight(0xffe6c0, 2.1);
+    scene.add(new THREE.HemisphereLight(0xbdd7ff, 0x1a1208, 0.62));
+    const key = new THREE.DirectionalLight(0xffe6c0, 2.6);
     key.position.set(3.5, 5.5, 4);
     key.castShadow = true;
     key.shadow.mapSize.width = 2048;
