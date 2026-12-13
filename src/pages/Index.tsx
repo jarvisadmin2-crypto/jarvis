@@ -52,7 +52,7 @@ export default function Index() {
   const { data, isPending } = useAuthSession();
   const user = data?.user;
   const [boot, setBoot] = useState(true);
-  const [section, setSection] = useState("COMMAND");
+  const [section, setSection] = useState(() => new URLSearchParams(window.location.search).has("musicVideo") ? "MUSIC" : "COMMAND");
   const [drawer, setDrawer] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
@@ -318,7 +318,7 @@ export default function Index() {
             </div>
             <div className="heading-clock"><span>LOCAL TIME</span><b>{new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</b></div>
           </div>
-          <MusicLibrary requestQuery={musicRequest} compact={section !== "MUSIC" || left} />
+          <MusicLibrary requestQuery={musicRequest} compact={section !== "MUSIC"} />
           {section === "MUSIC" ? null : section === "COMMAND" ? (
             <>
               <div className="command-grid">

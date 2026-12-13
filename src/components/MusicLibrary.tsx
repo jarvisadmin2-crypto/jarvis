@@ -33,7 +33,17 @@ function extractVideoId(value: string) {
 export default function MusicLibrary({ requestQuery, compact }: { requestQuery: { query: string; key: number }; compact: boolean }) {
   const [query, setQuery] = useState("");
   const [tracks, setTracks] = useState<Track[]>([]);
-  const [selected, setSelected] = useState<Track | null>(null);
+  const [selected, setSelected] = useState<Track | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const videoId = params.get("musicVideo");
+    if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+    return {
+      videoId,
+      title: params.get("musicTitle") || "YouTube video",
+      channel: params.get("musicChannel") || "YouTube",
+      thumbnail: params.get("musicThumbnail") || "",
+    };
+  });
   const [playing, setPlaying] = useState(false);
   const [videoLink, setVideoLink] = useState("");
   const [loading, setLoading] = useState(false);
@@ -111,6 +121,10 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
       pictureWindow.focus();
       return;
     }
+    if (window.self !== window.top) {
+      setOverlayMessage("Dyad embeds the preview in a frame, which blocks browser-level floating windows. Open this song in a standalone tab, then choose Pop Out Player.");
+      return;
+    }
     const pip = (window as WindowWithPictureInPicture).documentPictureInPicture;
     if (!pip) {
       setOverlayMessage("Floating overlays need a browser with Picture-in-Picture window support.");
@@ -123,6 +137,19 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
     } catch {
       setOverlayMessage("The floating player could not open. Try again from the pop-out button.");
     }
+  }
+
+  function standalonePlayerUrl() {
+    if (!selected) return window.location.href;
+    const url = new URL(window.location.href);
+    url.search = new URLSearchParams({
+      musicVideo: selected.videoId,
+      musicTitle: selected.title,
+      musicChannel: selected.channel,
+      musicThumbnail: selected.thumbnail,
+    }).toString();
+    url.hash = "";
+    return url.toString();
   }
 
   return (
@@ -151,7 +178,7 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
         </div>
         <div className="music-player-column">
           <div className="music-player">
-            {selected ? <iframe ref={playerRef} key={selected.videoId} src={`https://www.youtube-nocookie.com/embed/${selected.videoId}?autoplay=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&playsinline=1&rel=0`} title={`YouTube player: ${selected.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div className="music-player-empty"><Music2 size={34} /><span>SELECT A SONG TO PLAY</span></div>}
+            {selected ? <iframe ref={playerRef} key={selected.videoId} src={`https://www.youtube-nocookie.com/embed/${selected.videoId}?autoplay=${playing ? 1 : 0}&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&playsinline=1&rel=0`} title={`YouTube player: ${selected.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div className="music-player-empty"><Music2 size={34} /><span>SELECT A SONG TO PLAY</span></div>}
           </div>
           <div className="music-now-playing">
             <button className={`arc-play-button ${playing ? "playing" : ""}`} onClick={togglePlayback} disabled={!selected} aria-label={playing ? "Pause current song" : "Play current song"} title={playing ? "Pause playback" : "Play playback"}>
@@ -164,6 +191,7 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
             </div>
           </div>
           {overlayMessage && <p className="music-overlay-message" role="status">{overlayMessage}</p>}
+          {selected && window.self !== window.top && <a className="music-standalone-link" href={standalonePlayerUrl()} target="_blank" rel="noreferrer">OPEN THIS PLAYER IN A STANDALONE TAB <ExternalLink size={13} /></a>}
         </div>
       </div>
       <form className="music-link-form" onSubmit={event => { event.preventDefault(); playLink(); }}>
