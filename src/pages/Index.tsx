@@ -107,7 +107,7 @@ export default function Index() {
     }
   }
 
-  function voice() {
+  async function voice() {
     if (recognitionRef.current) {
       recognitionRef.current.stop();
       recognitionRef.current = null;
@@ -117,49 +117,82 @@ export default function Index() {
     }
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
-      setVoiceStatus("Live speech recognition is not supported in this browser. Try Chrome or Edge over HTTPS.");
+      setVoiceStatus("Speech recognition is not available in this browser. Try a current version of Chrome or Edge.");
       return;
     }
     if ("speechSynthesis" in window) speechSynthesis.cancel();
-    const rec = new Recognition();
-    recognitionRef.current = rec;
-    rec.lang = "en-GB";
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.onstart = () => { setSpeaking(true); setVoiceStatus("Listening — speak now."); };
-    rec.onresult = event => {
-      const text = Array.from(event.results).map(result => result[0].transcript).join("").trim();
-      setInput(text);
-      const last = event.results[event.results.length - 1];
-      if (last?.isFinal && text) {
-        setInput("");
-        setVoiceStatus("Heard you — preparing a response.");
-        if (/new session/i.test(text)) void newSession();
-        else void send(text);
+
+    let useLocal = false;
+    if (Recognition.available && Recognition.install) {
+      try {
+        let availability = await Recognition.available({ langs: ["en-GB"], processLocally: true });
+        if (availability === "downloadable") {
+          setVoiceStatus("Preparing offline English speech recognition…");
+          await Recognition.install({ langs: ["en-GB"] });
+          availability = await Recognition.available({ langs: ["en-GB"], processLocally: true });
+        }
+        useLocal = availability === "available";
+      } catch {
+        useLocal = false;
+      }
+    }
+
+    const startRecognition = (localOnly: boolean) => {
+      const rec = new Recognition();
+      recognitionRef.current = rec;
+      rec.lang = "en-GB";
+      rec.continuous = false;
+      rec.interimResults = true;
+      if ("processLocally" in rec) rec.processLocally = localOnly;
+      rec.onstart = () => { setSpeaking(true); setVoiceStatus(localOnly ? "Listening on this device — speak now." : "Listening — speak now."); };
+      rec.onresult = event => {
+        const text = Array.from(event.results).map(result => result[0].transcript).join("").trim();
+        setInput(text);
+        const last = event.results[event.results.length - 1];
+        if (last?.isFinal && text) {
+          setInput("");
+          setVoiceStatus("Heard you — preparing a response.");
+          if (/new session/i.test(text)) void newSession();
+          else void send(text);
+        }
+      };
+      rec.onerror = event => {
+        if (event.error === "network" && localOnly) {
+          setVoiceStatus("Offline recognition unavailable here. Trying the browser speech service…");
+          startRecognition(false);
+          return;
+        }
+        const errors: Record<string, string> = {
+          "not-allowed": "Microphone access is blocked. Allow microphone access in your browser settings.",
+          "service-not-allowed": "Speech recognition is blocked by the browser. Try a current version of Chrome or Edge.",
+          "audio-capture": "No microphone was detected. Check that one is connected and enabled.",
+          network: "The browser speech service is unreachable. Check your connection or use a browser with on-device recognition enabled.",
+          "no-speech": "No speech was detected. Tap the microphone and try again.",
+        };
+        setVoiceStatus(errors[event.error] || `Microphone error: ${event.error}. Try again.`);
+      };
+      rec.onend = () => {
+        if (recognitionRef.current === rec) {
+          recognitionRef.current = null;
+          setSpeaking(false);
+        }
+      };
+      try {
+        rec.start();
+        setVoiceStatus(localOnly ? "Starting offline microphone…" : "Starting microphone…");
+      } catch {
+        if (localOnly) {
+          startRecognition(false);
+          return;
+        }
+        recognitionRef.current = null;
+        setSpeaking(false);
+        setVoiceStatus("Could not start the microphone. Please try again.");
       }
     };
-    rec.onerror = event => {
-      const errors: Record<string, string> = {
-        "not-allowed": "Microphone access is blocked. Allow microphone access in your browser settings.",
-        "service-not-allowed": "Speech recognition is blocked by the browser. Try Chrome or Edge.",
-        "audio-capture": "No microphone was detected. Check that one is connected and enabled.",
-        network: "Speech recognition could not connect. Check your internet connection.",
-        "no-speech": "No speech was detected. Tap the microphone and try again.",
-      };
-      setVoiceStatus(errors[event.error] || `Microphone error: ${event.error}. Try again.`);
-    };
-    rec.onend = () => {
-      recognitionRef.current = null;
-      setSpeaking(false);
-    };
-    try {
-      rec.start();
-      setVoiceStatus("Starting microphone…");
-    } catch {
-      recognitionRef.current = null;
-      setSpeaking(false);
-      setVoiceStatus("Could not start the microphone. Please try again.");
-    }
+
+    if (useLocal) setVoiceStatus("Using offline speech recognition.");
+    startRecognition(useLocal);
   }
 
   async function capture() {
@@ -364,8 +397,13 @@ export default function Index() {
   );
 }
 
-declare global { interface Window { SpeechRecognition?: new () => SpeechRecognition; webkitSpeechRecognition?: new () => SpeechRecognition; } }
-interface SpeechRecognition extends EventTarget { lang: string; continuous: boolean; interimResults: boolean; onstart: (() => void) | null; onresult: ((e: SpeechRecognitionEvent) => void) | null; onerror: ((e: SpeechRecognitionErrorEvent) => void) | null; onend: (() => void) | null; start(): void; stop(): void }
+declare global { interface Window { SpeechRecognition?: SpeechRecognitionConstructor; webkitSpeechRecognition?: SpeechRecognitionConstructor; } }
+interface SpeechRecognitionConstructor {
+  new (): SpeechRecognition;
+  available?: (options: { langs: string[]; processLocally: boolean }) => Promise<string>;
+  install?: (options: { langs: string[] }) => Promise<boolean>;
+}
+interface SpeechRecognition extends EventTarget { lang: string; continuous: boolean; interimResults: boolean; processLocally?: boolean; onstart: (() => void) | null; onresult: ((e: SpeechRecognitionEvent) => void) | null; onerror: ((e: SpeechRecognitionErrorEvent) => void) | null; onend: (() => void) | null; start(): void; stop(): void }
 interface SpeechRecognitionEvent extends Event { results: SpeechRecognitionResultList }
 interface SpeechRecognitionErrorEvent extends Event { error: string }
 declare global { interface Window { ImageCapture?: new (track: MediaStreamTrack) => { grabFrame(): Promise<ImageBitmap> } } }
