@@ -1,0 +1,164 @@
+/* Shared observatory-inspired visual language */
+:root {
+  color-scheme: dark;
+  --science-bg: #07111a;
+  --science-panel: #0b1a26;
+  --science-panel-raised: #102333;
+  --science-line: #24475b;
+  --science-cyan: #55dff0;
+  --science-blue: #58aaff;
+  --science-text: #e2f1f5;
+  --science-muted: #89a7b5;
+}
+
+body {
+  background: var(--science-bg);
+}
+
+.jarvis {
+  --cyan: var(--science-cyan);
+  --blue: var(--science-blue);
+  --bg: var(--science-bg);
+  --panel: var(--science-panel);
+  --line: var(--science-line);
+  --muted: var(--science-muted);
+  background-color: var(--science-bg);
+  background-image: radial-gradient(ellipse at 50% 42%, #10283a 0%, #091721 46%, #07111a 82%);
+}
+
+.jarvis:before {
+  opacity: .24;
+  background-image: linear-gradient(#3bb8d20c 1px, transparent 1px), linear-gradient(90deg, #3bb8d20c 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.topbar {
+  background: #091722ed;
+  border-color: #1e3b4c;
+  backdrop-filter: blur(12px);
+}
+
+.brand-icon {
+  border-radius: 10px;
+  background: #0b2431;
+}
+
+.workspace {
+  max-width: 1680px;
+}
+
+.left-rail, .right-rail {
+  border-color: #1b3545;
+}
+
+.answer-card, .weather-card, .settings-card, .suit-detail {
+  border-radius: 12px;
+  background-color: #0b1a26;
+  box-shadow: 0 16px 48px #02080d66, inset 0 1px #d5f8ff08;
+}
+
+.answer-card:before, .answer-card:after {
+  border-radius: 3px;
+}
+
+.formula, .suggestions button, .model-view, .input-dock,
+.suit-list button, .weather-condition-icon, .weather-metrics > div,
+.forecast-day, .weather-search, .weather-matches, .weather-matches button,
+.weather-card, .weather-header-bar, .weather-page .weather-empty {
+  border-radius: 9px;
+}
+
+.suggestions button:hover, .forecast-day:hover {
+  transform: translateY(-2px);
+}
+
+.input-dock {
+  border-radius: 12px;
+  background: #0a1924;
+  box-shadow: 0 12px 32px #02080d55;
+}
+
+.voice-button, .vision-button, .input-wrap > button,
+.top-status button, .signout, .text-action, .weather-locate,
+.weather-units, .weather-refresh, .model-actions button,
+.model-lab-overlay button, .model-lab-overlay a, .model-lab-overlay label {
+  border-radius: 8px;
+}
+
+.weather-page {
+  background: radial-gradient(ellipse at 50% 0%, #10283b 0%, #08141e 72%);
+}
+
+.weather-card {
+  border-color: #285b77;
+  background: linear-gradient(145deg, #0d2030, #091722);
+}
+
+.weather-header-bar {
+  border-radius: 12px;
+  background: #0b1c29;
+}
+
+.weather-card::after {
+  border-radius: 0 0 4px 4px;
+}
+
+.weather-temp-row strong {
+  color: #e9f8ff;
+}
+
+.settings-card {
+  border-color: #24475b;
+  background: linear-gradient(145deg, #0d1d29, #09151f);
+}
+
+.setting-row {
+  transition: background-color 160ms ease;
+}
+
+.setting-row:hover {
+  background: #102333;
+}
+
+.boot, .gate, .auth-shell {
+  background-color: var(--science-bg);
+  background-image: radial-gradient(ellipse at 50% 44%, #12344a 0%, #091721 48%, #07111a 82%);
+}
+
+.auth-card {
+  border-radius: 18px;
+  border-color: #2a5268;
+  background: linear-gradient(145deg, #102231f5, #0a1722f5);
+  box-shadow: 0 30px 110px #0009, 0 0 70px #0b4b6718, inset 0 1px #d5f8ff0b;
+}
+
+.auth-card input {
+  border-radius: 9px;
+  background: #081722;
+}
+
+.auth-card form > button, .gate-actions > a, .gate > a {
+  border-radius: 9px;
+}
+
+.voice-profile-toggle, .voice-profile-panel,
+.voice-profile-panel button, .voice-profile-panel select,
+.model-lab-overlay, .model-lab-overlay > header,
+.model-lab-overlay > footer, .model-lab-card {
+  border-radius: 10px;
+}
+
+:focus-visible {
+  outline: 2px solid #67e7f4;
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .jarvis:before {
+    background-size: 28px 28px;
+  }
+
+  .auth-card {
+    border-radius: 15px;
+  }
+}
