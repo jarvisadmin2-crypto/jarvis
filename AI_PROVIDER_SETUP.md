@@ -1,6 +1,6 @@
 # Live reasoning setup
 
-`/api/ask` uses Google Gemini 2.5 Flash—the strong, fast model intended for the free tier—and recent messages from the active session. The API key is read only by Nitro on the server; never add it to a `VITE_*` variable or browser code.
+`/api/ask` checks which Gemini text-generation models the configured key can access, then chooses the newest available Flash model first (and Pro only if no Flash model is available). It uses recent messages from the active session. The API key is read only by Nitro on the server; never add it to a `VITE_*` variable or browser code.
 
 Create a Gemini API key in Google AI Studio and set it as `GEMINI_API_KEY` in the server's private environment configuration. Free-tier model availability and request quotas can change. If the quota is unavailable or exhausted, J.A.R.V.I.S. reports that clearly instead of returning canned prototype answers.
 
