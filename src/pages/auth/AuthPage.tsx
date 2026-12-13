@@ -83,7 +83,7 @@ export default function AuthPage() {
   return <main className="auth-shell">
     <div className="auth-grid" />
     <section className="auth-card">
-      <div className="auth-mark"><Cpu size={22} /><span>STARK INDUSTRIES <i>•</i> AI DIVISION</span></div>
+      <div className="auth-mark"><Cpu size={22} /><span>LEGALLY DISTINGUISHED INDUSTRIES <i>•</i> AI DIVISION</span></div>
       <div className="auth-reactor"><div /><div /><div /><Cpu size={33} /></div>
       <p className="auth-kicker">SECURE OPERATOR ACCESS <span> // 07.31</span></p>
       <h1>{verify ? "VERIFY IDENTITY" : signup ? "ENROL OPERATOR" : "WELCOME BACK"}</h1>

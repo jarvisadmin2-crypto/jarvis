@@ -146,7 +146,7 @@ export default function Index() {
   if (!user) return (
     <div className="gate">
       <div className="gate-emblem"><div /><div /><span>⌘</span></div>
-      <p>STARK INDUSTRIES // INTELLIGENCE</p>
+      <p>LEGALLY DISTINGUISHED INDUSTRIES // INTELLIGENCE</p>
       <h1>J.A.R.V.I.S.</h1>
       <span>JUST A RATHER VERY INTELLIGENT SYSTEM</span>
       <div className="gate-actions">
@@ -164,7 +164,7 @@ export default function Index() {
       <header className="topbar">
         <div className="brand">
           <div className="brand-icon"><div /></div>
-          <div><b>J.A.R.V.I.S.</b><small>STARK INDUSTRIES <i /> AI DIVISION</small></div>
+          <div><b>J.A.R.V.I.S.</b><small>LEGALLY DISTINGUISHED INDUSTRIES <i /> AI DIVISION</small></div>
         </div>
         <nav>{["COMMAND", "WEATHER", "SETTINGS"].map(name => (
           <button className={section === name ? "active" : ""} onClick={() => setSection(name)} key={name}>{name}</button>
@@ -283,7 +283,7 @@ export default function Index() {
         </aside>
       </main>
       <footer className="footerbar">
-        <span>J.A.R.V.I.S. v4.2.1 <i /> STARK INDUSTRIES</span>
+        <span>J.A.R.V.I.S. v4.2.1 <i /> LEGALLY DISTINGUISHED INDUSTRIES</span>
         <span>CONNECTION SECURE <i /> SESSION {session?.id.slice(0, 8).toUpperCase() || "—"}</span>
         <span>OPERATOR: {user.name?.toUpperCase()}</span>
       </footer>
