@@ -10,22 +10,22 @@ import WeatherWidget from "@/components/WeatherWidget";
 type Session = { id: string; title: string; topic: string; last_message: string; message_count: number };
 type Message = { role: string; content: string; topic: string; formula?: string };
 const prompts = ["Explain how a black hole forms", "Calculate escape velocity from Earth", "Design a practical lunar habitat", "Summarise the fall of the Roman Republic"];
-type LocalSpeechRecognizer = (audio: string, options: { language: string; task: string; num_beams: number }) => Promise<string | { text: string }>;
+type LocalSpeechRecognizer = (audio: string) => Promise<string | { text: string }>;
 let localSpeechModel: Promise<LocalSpeechRecognizer> | null = null;
 
 async function transcribeLocally(audio: Blob, onProgress: (status: string) => void) {
   if (!localSpeechModel) {
-    localSpeechModel = pipeline("automatic-speech-recognition", "onnx-community/whisper-base.en", {
+    localSpeechModel = pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny.en", {
       progress_callback: (event: { status?: string; progress?: number }) => {
         if (event.status === "progress" && typeof event.progress === "number") onProgress(`Downloading speech model · ${Math.round(event.progress)}%`);
         else if (event.status === "done") onProgress("Preparing local speech model…");
       },
     }) as unknown as Promise<LocalSpeechRecognizer>;
   }
-  const transcriber = await localSpeechModel;
   const audioUrl = URL.createObjectURL(audio);
   try {
-    const result = await transcriber(audioUrl, { language: "english", task: "transcribe", num_beams: 4 });
+    const transcriber = await localSpeechModel;
+    const result = await transcriber(audioUrl);
     return typeof result === "string" ? result : result.text;
   } catch (error) {
     localSpeechModel = null;
