@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, LocateFixed, MapPin, Search, Sun, Wind, Thermometer, Clock, RefreshCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import "@/weather-widget.css";
@@ -33,7 +33,7 @@ async function fetchWeather(place: Place, units: "C" | "F"): Promise<WeatherData
     current: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,is_day",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
   });
-  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { cache: "no-store" });
   if (!response.ok) throw new Error("Weather service is temporarily unavailable.");
   return response.json();
 }
@@ -58,32 +58,58 @@ export default function WeatherWidget() {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [units, setUnits] = useState<"C" | "F">("F");
+  const requestId = useRef(0);
 
   const loadPlace = async (nextPlace: Place, nextUnits = units) => {
+    const id = ++requestId.current;
     setPlace(nextPlace);
     setMatches([]);
+    setWeather(null);
     setLoading(true);
     setError("");
-    try { setWeather(await fetchWeather(nextPlace, nextUnits)); }
-    catch (reason) { setWeather(null); setError(reason instanceof Error ? reason.message : "Unable to load forecast."); }
-    finally { setLoading(false); }
+    try {
+      const result = await fetchWeather(nextPlace, nextUnits);
+      if (requestId.current === id) setWeather(result);
+    } catch (reason) {
+      if (requestId.current === id) setError(reason instanceof Error ? reason.message : "Unable to load forecast.");
+    } finally {
+      if (requestId.current === id) setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    if (!place) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const updated = await fetchWeather(place, units);
+        if (!cancelled) setWeather(updated);
+      } catch {
+        if (!cancelled) setError("Refresh failed; showing the last available forecast.");
+      }
+    };
+    const timer = window.setInterval(refresh, 15 * 60 * 1000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [place, units]);
 
   const searchCity = async (event: FormEvent) => {
     event.preventDefault();
     if (!query.trim()) return;
+    requestId.current++;
     setSearching(true);
+    setLoading(false);
+    setPlace(null);
+    setWeather(null);
     setError("");
     setMatches([]);
     try {
-      const params = new URLSearchParams({ name: query.trim(), count: "5", language: "en", format: "json" });
+      const params = new URLSearchParams({ name: query.trim(), count: "10", language: "en", format: "json" });
       const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`);
       if (!response.ok) throw new Error("Location search is temporarily unavailable.");
       const result = await response.json();
       const places = (result.results || []) as Place[];
       if (!places.length) throw new Error("No matching place found. Check the spelling or add a region.");
-      if (places.length === 1) await loadPlace(places[0]);
-      else setMatches(places);
+      setMatches(places);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to find that location.");
     } finally { setSearching(false); }
@@ -94,6 +120,10 @@ export default function WeatherWidget() {
       setError("Location access is not available in this browser.");
       return;
     }
+    requestId.current++;
+    setPlace(null);
+    setWeather(null);
+    setMatches([]);
     setLoading(true);
     setError("");
     navigator.geolocation.getCurrentPosition(
@@ -133,7 +163,8 @@ export default function WeatherWidget() {
         {matches.map((match, index) => <button key={`${match.latitude}-${match.longitude}-${index}`} onClick={() => void loadPlace(match)}>{displayLocation(match)}<small>{match.latitude.toFixed(2)}, {match.longitude.toFixed(2)}</small></button>)}
       </div>}
       {error && <p className="weather-error" role="status">{error}</p>}
-      {!weather && !loading && !error && <div className="weather-empty"><MapPin size={17}/>Search for your city or use your device location to see current conditions and a 5-day forecast.</div>}
+      {!weather && !loading && !error && matches.length === 0 && <div className="weather-empty"><MapPin size={17}/>Search for your city or use your device location to see current conditions and a 5-day forecast.</div>}
+      {searching && <div className="weather-empty"><span className="weather-spinner"/>Finding matching locations…</div>}
       {loading && <div className="weather-empty"><span className="weather-spinner"/>Fetching the latest forecast…</div>}
       {weather && current && today && <>
         <div className="weather-current">
