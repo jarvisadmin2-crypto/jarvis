@@ -10,12 +10,12 @@ import WeatherWidget from "@/components/WeatherWidget";
 type Session = { id: string; title: string; topic: string; last_message: string; message_count: number };
 type Message = { role: string; content: string; topic: string; formula?: string };
 const prompts = ["Explain how a black hole forms", "Calculate escape velocity from Earth", "Design a practical lunar habitat", "Summarise the fall of the Roman Republic"];
-type LocalSpeechRecognizer = (audio: string) => Promise<string | { text: string }>;
+type LocalSpeechRecognizer = (audio: string, options: { language: string; task: string; num_beams: number }) => Promise<string | { text: string }>;
 let localSpeechModel: Promise<LocalSpeechRecognizer> | null = null;
 
 async function transcribeLocally(audio: Blob, onProgress: (status: string) => void) {
   if (!localSpeechModel) {
-    localSpeechModel = pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny.en", {
+    localSpeechModel = pipeline("automatic-speech-recognition", "onnx-community/whisper-base.en", {
       progress_callback: (event: { status?: string; progress?: number }) => {
         if (event.status === "progress" && typeof event.progress === "number") onProgress(`Downloading speech model · ${Math.round(event.progress)}%`);
         else if (event.status === "done") onProgress("Preparing local speech model…");
@@ -25,7 +25,7 @@ async function transcribeLocally(audio: Blob, onProgress: (status: string) => vo
   const transcriber = await localSpeechModel;
   const audioUrl = URL.createObjectURL(audio);
   try {
-    const result = await transcriber(audioUrl);
+    const result = await transcriber(audioUrl, { language: "english", task: "transcribe", num_beams: 4 });
     return typeof result === "string" ? result : result.text;
   } catch (error) {
     localSpeechModel = null;
@@ -33,6 +33,10 @@ async function transcribeLocally(audio: Blob, onProgress: (status: string) => vo
   } finally {
     URL.revokeObjectURL(audioUrl);
   }
+}
+
+function correctVoiceTranscript(text: string) {
+  return text.replace(/\b(?:jovaus|jarvus)\b/gi, "Jarvis");
 }
 
 function inferDelivery(text: string) {
@@ -177,7 +181,7 @@ export default function Index() {
     }
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       streamRef.current = stream;
       audioChunksRef.current = [];
       const recorder = new MediaRecorder(stream);
@@ -197,7 +201,7 @@ export default function Index() {
           return;
         }
         try {
-          const text = (await transcribeLocally(audio, setVoiceStatus)).trim();
+          const text = correctVoiceTranscript((await transcribeLocally(audio, setVoiceStatus)).trim());
           if (!text) {
             setVoiceStatus("No speech was detected. Tap the microphone and try again.");
             return;
