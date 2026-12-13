@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Eye, History, Mic, Plus, Send, Shield, ShieldCheck, Volume2, X, ChevronRight, Trash2, Power, Radio } from "lucide-react";
 import { authClient, useAuthSession } from "@/lib/auth-client";
@@ -8,6 +8,15 @@ import WeatherWidget from "@/components/WeatherWidget";
 type Session = { id: string; title: string; topic: string; last_message: string; message_count: number };
 type Message = { role: string; content: string; topic: string; formula?: string };
 const prompts = ["Explain how a black hole forms", "Calculate escape velocity from Earth", "Design a practical lunar habitat", "Summarise the fall of the Roman Republic"];
+
+function inferDelivery(text: string) {
+  const message = text.toLowerCase();
+  if (/\b(urgent|emergency|help me|right now|asap|danger|critical)\b/.test(message)) return { rate: 1.02, pitch: 1.03 };
+  if (/\b(sad|upset|worried|scared|anxious|overwhelmed|sorry|bad day|feeling down)\b/.test(message)) return { rate: 0.82, pitch: 0.9 };
+  if (/\b(amazing|excited|fantastic|brilliant|wonderful|great news|thrilled)\b/.test(message) || /[!]{2,}/.test(text)) return { rate: 0.98, pitch: 1.06 };
+  return { rate: 0.89, pitch: 0.98 };
+}
+
 export default function Index() {
   const { data, isPending } = useAuthSession();
   const user = data?.user;
@@ -20,6 +29,8 @@ export default function Index() {
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("");
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
   const [vision, setVision] = useState(false);
   const [hud, setHud] = useState(true);
   const [hudLabels, setHudLabels] = useState(true);
@@ -27,6 +38,7 @@ export default function Index() {
   const [left, setLeft] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setBoot(false), 1700); return () => clearTimeout(t); }, []);
+  useEffect(() => () => { recognitionRef.current?.abort(); }, []);
   useEffect(() => {
     if (!user) return;
     fetch("/api/sessions").then(r => r.json()).then(async rows => {
@@ -73,15 +85,19 @@ export default function Index() {
       const result = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision }) }).then(r => r.json());
       setMessages(m => [...m, { role: "assistant", content: result.content, topic: result.topic, formula: result.formula }]);
       setSessions(await fetch("/api/sessions").then(r => r.json()));
-      if (speak) {
+      if (speak && "speechSynthesis" in window) {
         const utterance = new SpeechSynthesisUtterance(result.content);
+        const baseRate = Number(localStorage.getItem("jarvis-voice-rate") || ".89");
+        const basePitch = Number(localStorage.getItem("jarvis-voice-pitch") || ".98");
+        const delivery = inferDelivery(question);
         utterance.lang = "en-GB";
-        utterance.rate = Number(localStorage.getItem("jarvis-voice-rate") || ".89");
-        utterance.pitch = Number(localStorage.getItem("jarvis-voice-pitch") || ".98");
+        utterance.rate = Math.min(1.15, Math.max(0.75, baseRate + delivery.rate - 0.89));
+        utterance.pitch = Math.min(1.2, Math.max(0.75, basePitch + delivery.pitch - 0.98));
         const voices = speechSynthesis.getVoices();
         const selected = localStorage.getItem("jarvis-voice");
         const british = voices.find(v => v.voiceURI === selected) || voices.find(v => /microsoft george/i.test(v.name)) || voices.find(v => /^en-GB/i.test(v.lang));
         if (british) utterance.voice = british;
+        speechSynthesis.cancel();
         speechSynthesis.speak(utterance);
       }
     } catch {
@@ -92,23 +108,58 @@ export default function Index() {
   }
 
   function voice() {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
+      setSpeaking(false);
+      setVoiceStatus("");
+      return;
+    }
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) { alert("Live speech recognition is unavailable in this browser."); return; }
+    if (!Recognition) {
+      setVoiceStatus("Live speech recognition is not supported in this browser. Try Chrome or Edge over HTTPS.");
+      return;
+    }
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
     const rec = new Recognition();
+    recognitionRef.current = rec;
     rec.lang = "en-GB";
+    rec.continuous = false;
     rec.interimResults = true;
-    rec.onstart = () => setSpeaking(true);
-    rec.onresult = e => {
-      const text = Array.from(e.results).map(x => x[0].transcript).join("");
+    rec.onstart = () => { setSpeaking(true); setVoiceStatus("Listening — speak now."); };
+    rec.onresult = event => {
+      const text = Array.from(event.results).map(result => result[0].transcript).join("").trim();
       setInput(text);
-      if (e.results[e.results.length - 1].isFinal) {
+      const last = event.results[event.results.length - 1];
+      if (last?.isFinal && text) {
         setInput("");
+        setVoiceStatus("Heard you — preparing a response.");
         if (/new session/i.test(text)) void newSession();
         else void send(text);
       }
     };
-    rec.onend = () => setSpeaking(false);
-    rec.start();
+    rec.onerror = event => {
+      const errors: Record<string, string> = {
+        "not-allowed": "Microphone access is blocked. Allow microphone access in your browser settings.",
+        "service-not-allowed": "Speech recognition is blocked by the browser. Try Chrome or Edge.",
+        "audio-capture": "No microphone was detected. Check that one is connected and enabled.",
+        network: "Speech recognition could not connect. Check your internet connection.",
+        "no-speech": "No speech was detected. Tap the microphone and try again.",
+      };
+      setVoiceStatus(errors[event.error] || `Microphone error: ${event.error}. Try again.`);
+    };
+    rec.onend = () => {
+      recognitionRef.current = null;
+      setSpeaking(false);
+    };
+    try {
+      rec.start();
+      setVoiceStatus("Starting microphone…");
+    } catch {
+      recognitionRef.current = null;
+      setSpeaking(false);
+      setVoiceStatus("Could not start the microphone. Please try again.");
+    }
   }
 
   async function capture() {
@@ -227,13 +278,14 @@ export default function Index() {
               </div>
               <div className="input-dock">
                 <div className="input-tools">
-                  <button className={`voice-button ${speaking ? "recording" : ""}`} onClick={voice}><Mic size={20} /></button>
+                  <button className={`voice-button ${speaking ? "recording" : ""}`} onClick={voice} aria-label={speaking ? "Stop listening" : "Start voice input"} aria-pressed={speaking} title={speaking ? "Stop listening" : "Start voice input"}><Mic size={20} /></button>
                   <button className={`vision-button ${vision ? "selected" : ""}`} onClick={() => void capture()}><Eye size={17} /><span>SCREEN VISION</span></button>
                 </div>
                 <div className="input-wrap">
                   <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={speaking ? "Listening…" : "Transmit a command to the system…"} />
                   <button onClick={() => void send()} disabled={thinking}><Send size={17} /></button>
                 </div>
+                {voiceStatus && <span className={`voice-status ${speaking ? "active" : ""}`} role="status">{voiceStatus}</span>}
                 <span className="input-hint">{speaking ? "LISTENING · LIVE TRANSCRIPTION" : "ENTER TO TRANSMIT · SHIFT + ENTER FOR NEW LINE"}</span>
               </div>
             </>
@@ -313,6 +365,7 @@ export default function Index() {
 }
 
 declare global { interface Window { SpeechRecognition?: new () => SpeechRecognition; webkitSpeechRecognition?: new () => SpeechRecognition; } }
-interface SpeechRecognition extends EventTarget { lang: string; interimResults: boolean; onstart: (() => void) | null; onresult: ((e: SpeechRecognitionEvent) => void) | null; onend: (() => void) | null; start(): void }
+interface SpeechRecognition extends EventTarget { lang: string; continuous: boolean; interimResults: boolean; onstart: (() => void) | null; onresult: ((e: SpeechRecognitionEvent) => void) | null; onerror: ((e: SpeechRecognitionErrorEvent) => void) | null; onend: (() => void) | null; start(): void; stop(): void }
 interface SpeechRecognitionEvent extends Event { results: SpeechRecognitionResultList }
+interface SpeechRecognitionErrorEvent extends Event { error: string }
 declare global { interface Window { ImageCapture?: new (track: MediaStreamTrack) => { grabFrame(): Promise<ImageBitmap> } } }

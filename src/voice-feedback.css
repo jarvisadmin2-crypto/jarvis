@@ -1,0 +1,15 @@
+.voice-status {
+  grid-column: 2;
+  color: #e6bf82;
+  font: 9px 'Share Tech Mono', monospace;
+  letter-spacing: .35px;
+  line-height: 1.5;
+}
+
+.voice-status.active {
+  color: #69ddeb;
+}
+
+@media (max-width: 760px) {
+  .voice-status { grid-column: 1; }
+}
