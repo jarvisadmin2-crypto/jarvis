@@ -290,6 +290,41 @@
   gap: 14px;
 }
 
+.weather-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  min-height: 0;
+}
+
+.weather-header-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 1px solid #1e4555;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+}
+
+.weather-header-bar h2 {
+  margin: 0;
+  font-size: 24px;
+  color: #e5f8fa;
+}
+
+.weather-header-bar span {
+  color: #75d9e7;
+  font: 10px 'Share Tech Mono', monospace;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.weather-card {
+  width: 100%;
+  max-width: 700px;
+}
+
 @media (max-width: 700px) {
   .weather-card { min-height: auto; padding: 12px; }
   .weather-current-main { flex-direction: column; align-items: flex-start; gap: 10px; }

@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, LocateFixed, MapPin, Search, Sun, Wind } from "lucide-react";
+import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, LocateFixed, MapPin, Search, Sun, Wind, Thermometer, SunMoon, Clock } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import "@/weather-widget.css";
 
 type Place = { name: string; admin1?: string; country?: string; latitude: number; longitude: number };
 type CurrentWeather = { temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; precipitation: number; weather_code: number; wind_speed_10m: number; is_day: number };
-type Forecast = { date: string; code: number; high: number; low: number; precipitation: number };
 type WeatherData = { current: CurrentWeather; daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[] } };
 
 function weatherType(code: number): { label: string; Icon: LucideIcon } {
@@ -21,6 +20,9 @@ function weatherType(code: number): { label: string; Icon: LucideIcon } {
   if (code >= 95) return { label: "Thunderstorm", Icon: CloudLightning };
   return { label: "Showers", Icon: CloudRain };
 }
+
+function cToF(c: number): number { return c * 9 / 5 + 32; }
+function fToC(f: number): number { return (f - 32) * 5 / 9; }
 
 async function fetchWeather(place: Place): Promise<WeatherData> {
   const params = new URLSearchParams({
@@ -39,6 +41,7 @@ export default function WeatherWidget() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [units, setUnits] = useState<"C" | "F">("F");
 
   const loadPlace = async (nextPlace: Place) => {
     setPlace(nextPlace);
@@ -83,12 +86,31 @@ export default function WeatherWidget() {
 
   const current = weather?.current;
   const today = current ? weatherType(current.weather_code) : null;
+  const tempUnit = units === "F" ? cToF : (c: number) => c;
+  const tempLabel = units === "F" ? "°F" : "°C";
+  const windUnit = units === "F" ? "mph" : "km/h";
+  const windValue = units === "F" ? Math.round(current?.wind_speed_10m * 0.621371 || 0) : Math.round(current?.wind_speed_10m || 0);
+  const precipUnit = units === "F" ? "in" : "mm";
+  const precipValue = units === "F" ? (current?.precipitation || 0) * 0.0393701 : (current?.precipitation || 0);
+
+  const now = new Date();
+  const localTime = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 
   return (
     <section className="weather-card" aria-label="Weather forecast">
       <header className="weather-header">
-        <div><span className="weather-kicker">ENVIRONMENTAL CONDITIONS</span><h2>Weather</h2></div>
-        <button className="weather-locate" onClick={useLocation} disabled={loading} aria-label="Use device location"><LocateFixed size={15}/><span>MY LOCATION</span></button>
+        <div>
+          <span className="weather-kicker">ENVIRONMENTAL CONDITIONS</span>
+          <h2>Weather</h2>
+        </div>
+        <div className="weather-actions">
+          <button className="weather-units" onClick={() => setUnits(u => u === "C" ? "F" : "C")}>
+            {units === "F" ? "°C" : "°F"}
+          </button>
+          <button className="weather-locate" onClick={useLocation} disabled={loading} aria-label="Use device location">
+            <LocateFixed size={15}/><span>MY LOCATION</span>
+          </button>
+        </div>
       </header>
       <form className="weather-search" onSubmit={searchCity}>
         <Search size={15}/>
@@ -102,21 +124,29 @@ export default function WeatherWidget() {
         <div className="weather-current">
           <div className="weather-current-main">
             <div className="weather-condition-icon"><today.Icon size={34} strokeWidth={1.5}/></div>
-            <div><div className="weather-location"><MapPin size={12}/>{place?.name}{place?.admin1 ? `, ${place.admin1}` : ""}{place?.country ? `, ${place.country}` : ""}</div><strong>{Math.round(current.temperature_2m)}°</strong><span>{today.label}</span></div>
+            <div>
+              <div className="weather-location"><MapPin size={12}/>{place?.name}{place?.admin1 ? `, ${place.admin1}` : ""}{place?.country ? `, ${place.country}` : ""}</div>
+              <div className="weather-temp-row">
+                <strong>{Math.round(tempUnit(current.temperature_2m))}{tempLabel}</strong>
+                <span>{today.label}</span>
+              </div>
+              <div className="weather-feels">FEELS LIKE <b>{Math.round(tempUnit(current.apparent_temperature))}{tempLabel}</b></div>
+            </div>
           </div>
-          <div className="weather-feels">FEELS LIKE <b>{Math.round(current.apparent_temperature)}°</b></div>
-        </div>
-        <div className="weather-metrics">
-          <div><Droplets size={14}/><span>HUMIDITY</span><b>{current.relative_humidity_2m}%</b></div>
-          <div><Wind size={14}/><span>WIND</span><b>{Math.round(current.wind_speed_10m)} km/h</b></div>
-          <div><CloudRain size={14}/><span>PRECIP.</span><b>{current.precipitation} mm</b></div>
+          <div className="weather-metrics">
+            <div><Thermometer size={14}/><span>TEMP</span><b>{Math.round(tempUnit(current.temperature_2m))}{tempLabel}</b></div>
+            <div><Droplets size={14}/><span>HUMIDITY</span><b>{current.relative_humidity_2m}%</b></div>
+            <div><Wind size={14}/><span>WIND</span><b>{windValue} {windUnit}</b></div>
+            <div><CloudRain size={14}/><span>PRECIP.</span><b>{precipValue.toFixed(2)} {precipUnit}</b></div>
+          </div>
+          <div className="weather-time"><Clock size={13}/> LOCAL TIME: <b>{localTime}</b></div>
         </div>
         <div className="forecast-heading">5-DAY FORECAST <span>LOCAL TIME</span></div>
         <div className="forecast-days">{weather.daily.time.map((date, index) => {
           const day = weatherType(weather.daily.weather_code[index]);
           const Icon = day.Icon;
           const weekday = index === 0 ? "TODAY" : new Intl.DateTimeFormat("en", { weekday: "short" }).format(new Date(`${date}T12:00:00`)).toUpperCase();
-          return <div className="forecast-day" key={date}><span>{weekday}</span><Icon size={17}/><b>{Math.round(weather.daily.temperature_2m_max[index])}° <i>{Math.round(weather.daily.temperature_2m_min[index])}°</i></b><small>{weather.daily.precipitation_probability_max[index]}%</small></div>;
+          return <div className="forecast-day" key={date}><span>{weekday}</span><Icon size={17}/><b>{Math.round(tempUnit(weather.daily.temperature_2m_max[index]))}{tempLabel} <i>{Math.round(tempUnit(weather.daily.temperature_2m_min[index]))}{tempLabel}</i></b><small>{weather.daily.precipitation_probability_max[index]}%</small></div>;
         })}</div>
         <div className="weather-source">LIVE DATA · OPEN-METEO</div>
       </>}
