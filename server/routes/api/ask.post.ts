@@ -45,10 +45,10 @@ async function resolveGeminiModels(apiKey: string) {
   const names = (data.models ?? [])
     .filter((item) => item.name && item.supportedGenerationMethods?.includes("generateContent"))
     .map((item) => item.name!.replace(/^models\//, ""))
-    .filter((name) => /^gemini-\d+(?:\.\d+)*-(?:flash|pro)(?:-|$)/.test(name) && !name.includes("-lite"));
+    .filter((name) => /^gemini-\d+(?:\.\d+)*-flash(?:-lite)?(?:-|$)/.test(name));
   names.sort((a, b) => {
-    const tier = (name: string) => name.includes("-flash") ? 0 : 1;
-    if (tier(a) !== tier(b)) return tier(a) - tier(b);
+    const lite = (name: string) => Number(name.includes("-flash-lite"));
+    if (lite(a) !== lite(b)) return lite(a) - lite(b);
     const version = (name: string) => (name.match(/^gemini-([\d.]+)/)?.[1] ?? "0").split(".").map(Number);
     const av = version(a), bv = version(b);
     for (let i = 0; i < Math.max(av.length, bv.length); i++) {
@@ -58,10 +58,15 @@ async function resolveGeminiModels(apiKey: string) {
     return Number(a.includes("preview")) - Number(b.includes("preview"));
   });
   if (!names.length) {
-    throw createError({ statusCode: 503, statusMessage: "This Gemini key has no available Flash or Pro model that supports text generation. Check model access in Google AI Studio." });
+    throw createError({ statusCode: 503, statusMessage: "This Gemini key has no available Flash model for free-tier reasoning. Check model access in Google AI Studio." });
   }
-  modelCache = { names, expiresAt: Date.now() + 5 * 60 * 1000 };
-  return names;
+  const primary = names[0];
+  const primaryVersion = primary.match(/^gemini-([\d.]+)/)?.[1];
+  const alternate = names.find((name) => name.match(/^gemini-([\d.]+)/)?.[1] !== primaryVersion)
+    ?? names.find((name) => name !== primary);
+  const selected = alternate ? [primary, alternate] : [primary];
+  modelCache = { names: selected, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return selected;
 }
 
 export default defineHandler(async (event) => {
