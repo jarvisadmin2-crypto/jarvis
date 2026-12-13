@@ -1,12 +1,14 @@
 name: Build Windows installer
 
-# Builds the Tauri desktop app for Windows (NSIS setup .exe + MSI).
+# Builds the Tauri desktop app for Windows (NSIS setup .exe + MSI) and
+# attaches the installers to the GitHub Release.
 #
-# - Manual run (Actions tab → "Run workflow"): builds and uploads the
-#   installers as workflow artifacts you can download from that run.
-# - Push a version tag (e.g. `git tag v1.0.1 && git push origin v1.0.1`):
-#   builds, then creates (or updates) the GitHub Release for that tag and
-#   attaches the .exe setup, the .msi, and the portable .exe to it.
+# Triggers:
+# - Publishing a GitHub Release (web UI or API) — builds and attaches the
+#   .exe setup, .msi, and portable .exe to that release. This is the normal
+#   path: create the release, and the installer appears under Assets.
+# - Pushing a version tag (v*) — same, creating the release if needed.
+# - Manual run (Actions tab) — builds and uploads workflow artifacts only.
 #
 # Required repository variable (Settings → Secrets and variables → Actions):
 #   VITE_API_BASE_URL — the deployed J.A.R.V.I.S. API origin, e.g.
@@ -15,6 +17,8 @@ name: Build Windows installer
 
 on:
   workflow_dispatch:
+  release:
+    types: [published]
   push:
     tags:
       - "v*"
@@ -28,6 +32,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -68,9 +74,10 @@ jobs:
           if-no-files-found: error
 
       - name: Attach installers to the GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name || github.ref_name }}
           files: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi

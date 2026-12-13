@@ -54,18 +54,18 @@ Windows runner. Two ways to use it:
 
 - **Manual run:** Actions tab → "Build Windows installer" → "Run workflow".
   Download the installers from the finished run's Artifacts section.
-- **Release with `.exe` attached:** push a version tag — the workflow builds
-  and attaches the setup `.exe`, the `.msi`, and the portable `.exe` to the
-  GitHub Release for that tag automatically:
+- **Release with `.exe` attached (recommended):** create and publish a
+  GitHub Release from the web UI (any tag name works). Publishing triggers
+  the workflow, which builds and attaches the setup `.exe`, the `.msi`, and
+  the portable `.exe` to that release automatically — they appear under
+  Assets next to GitHub's automatic source downloads. The first build takes
+  a while (Rust compile); later builds reuse the cache.
+- **Tag push:** pushing a `v*` tag (e.g. `git tag v1.0.1 && git push origin
+  v1.0.1`) does the same and creates the release if needed.
 
-  ```powershell
-  git tag v1.0.1
-  git push origin v1.0.1
-  ```
-
-  Note: creating a release from the GitHub web UI with a tag like `madebyhuman`
-  does **not** trigger this — the tag must start with `v` (e.g. `v1.0.1`), and
-  GitHub's automatic "Source code (zip/tar.gz)" assets are not the app binary.
+  Note: GitHub's automatic "Source code (zip/tar.gz)" assets are just a
+  snapshot of the repo — they are not the app. The downloadable installer is
+  the `*-setup.exe` asset the workflow attaches.
 
 Set the repository variable `VITE_API_BASE_URL` (Settings → Secrets and
 variables → Actions → Variables) to your deployed API origin first — it is
