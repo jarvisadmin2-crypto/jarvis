@@ -69,11 +69,23 @@ origin), which contains no secret.
 - CORS is allow-list based (`NITRO_CORS_ORIGINS`) with credentials; unknown
   origins receive no CORS headers.
 
+## Rate limiting
+
+Authenticated API traffic is rate-limited server-side with fixed windows
+counted in the database (so limits hold across server instances):
+
+- `POST /api/ask` — 20 requests per user per minute (protects the AI quota)
+- All other `/api/*` routes — 300 requests per user per minute
+
+Breaches return `429` with a `Retry-After` header and are recorded as
+`rate_limit.exceeded` events in the owner console. Auth proxy routes are
+exempt (Neon Auth applies its own protections there).
+
 ## Known limitations
 
-- There is no application-level rate limiting yet; rely on Neon Auth's built-in
-  protections and the provider quotas (Gemini/YouTube) for abuse control. The
-  security log makes repeated failures visible to the owner.
+- Rate-limit buckets are keyed by user ID when signed in, falling back to IP
+  address; a determined attacker rotating accounts can still consume provider
+  quota, which is why the owner console surfaces the traffic.
 - IP addresses are taken from `X-Forwarded-For` when present, which is correct
   behind the hosting proxy but should be re-validated if the deployment topology
   changes.

@@ -47,6 +47,17 @@ Server-side requirements for the packaged app to work:
 Without `VITE_API_BASE_URL`, the packaged app launches but sign-in and chat
 requests have nowhere to go.
 
+## Automated builds (GitHub Actions)
+
+`.github/workflows/windows-build.yml` builds the NSIS setup and MSI on a
+Windows runner and uploads them as workflow artifacts. Trigger it manually
+from the Actions tab ("Build Windows installer") or by pushing a `v*` tag.
+
+Set the repository variable `VITE_API_BASE_URL` (Settings → Secrets and
+variables → Actions → Variables) to your deployed API origin first — it is
+baked into the frontend bundle at build time. Without it, the packaged app
+launches but cannot sign in or chat.
+
 ## Code signing (recommended for distribution)
 
 Unsigned installers trigger Windows SmartScreen warnings. For public release,
