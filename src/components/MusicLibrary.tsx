@@ -36,13 +36,14 @@ export default function MusicLibrary({ requestQuery }: { requestQuery: { query: 
     setError("");
     try {
       const response = await apiFetch(`/api/youtube-search?q=${encodeURIComponent(value)}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.statusMessage || "YouTube search failed. Please try again.");
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.statusMessage || data?.message || `YouTube search endpoint returned HTTP ${response.status}.`);
+      if (!Array.isArray(data)) throw new Error("YouTube search returned an unexpected response.");
       setTracks(data);
       if (!data.length) setError("No playable results found. Try a different search.");
     } catch (cause) {
       setTracks([]);
-      setError(cause instanceof Error ? cause.message : "YouTube search failed. Please try again.");
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setLoading(false);
     }
@@ -78,7 +79,7 @@ export default function MusicLibrary({ requestQuery }: { requestQuery: { query: 
       <div className="music-grid">
         <div className="music-results" aria-live="polite">
           {loading && <p className="music-feedback" role="status">Searching YouTube…</p>}
-          {!loading && error && <p className="music-feedback music-error" role="status">{error}</p>}
+          {!loading && error && <div className="music-feedback music-error" role="status"><p>{error}</p><a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">SEARCH THIS ON YOUTUBE <ExternalLink size={13} /></a><small>Copy a video link from YouTube and paste it below to play it here.</small></div>}
           {!loading && !error && tracks.length === 0 && <p className="music-feedback">Search for a song, or paste a YouTube link below.</p>}
           {tracks.map(track => (
             <button className={`music-result ${selected?.videoId === track.videoId ? "selected" : ""}`} key={track.videoId} onClick={() => setSelected(track)}>

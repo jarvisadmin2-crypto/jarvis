@@ -105,9 +105,9 @@ export default function Index() {
     return () => { window.removeEventListener("blur", b); window.removeEventListener("focus", f); };
   }, []);
   useEffect(() => {
-    if (left && hud) { document.body.classList.add("hud-away"); } else { document.body.classList.remove("hud-away"); }
+    if (left && hud && section !== "MUSIC") { document.body.classList.add("hud-away"); } else { document.body.classList.remove("hud-away"); }
     return () => document.body.classList.remove("hud-away");
-  }, [left, hud, hudLabels]);
+  }, [left, hud, hudLabels, section]);
 
   function updateDrMode(enabled: boolean) {
     setDrMode(enabled);

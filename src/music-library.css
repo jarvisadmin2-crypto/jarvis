@@ -14,6 +14,10 @@
 .music-results { min-height: 240px; max-height: 386px; overflow: auto; }
 .music-feedback { padding: 17px 12px; color: #89a7b5; font-size: 12px; line-height: 1.6; }
 .music-error { color: #f0bd85; }
+.music-error p { margin: 0; }
+.music-error a { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: #73dced; font: 9px 'Share Tech Mono', monospace; letter-spacing: .7px; text-decoration: none; }
+.music-error a:hover { color: #c5f8ff; }
+.music-error small { display: block; margin-top: 8px; color: #89a7b5; font-size: 10px; }
 .music-result { display: grid; grid-template-columns: 74px minmax(0, 1fr) 17px; align-items: center; gap: 11px; width: 100%; min-height: 68px; padding: 8px; border: 1px solid transparent; border-bottom-color: #1b3545; background: transparent; color: inherit; cursor: pointer; text-align: left; }
 .music-result:hover, .music-result.selected { border-color: #28667a; border-radius: 8px; background: #0d2634; }
 .music-result img, .music-result-art { display: grid; width: 74px; height: 48px; object-fit: cover; border-radius: 5px; background: #102839; }
