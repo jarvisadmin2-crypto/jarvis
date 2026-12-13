@@ -36,7 +36,7 @@ async function transcribeLocally(audio: Blob, onProgress: (status: string) => vo
 }
 
 function correctVoiceTranscript(text: string) {
-  return text.replace(/\b(?:jovaus|jarvus)\b/gi, "Jarvis");
+  return text.replace(/\b(?:jovaus|jarvus|jovis)\b/gi, "Jarvis");
 }
 
 function inferDelivery(text: string) {
