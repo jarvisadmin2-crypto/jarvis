@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -17,7 +18,10 @@
     "tauri:build:windows": "tauri build --target x86_64-pc-windows-msvc --bundles nsis,msi",
     "tauri:android:init": "tauri android init && node scripts/patch-android-manifest.mjs",
     "tauri:android:dev": "tauri android dev",
-    "tauri:android:build": "tauri android build"
+    "tauri:android:build": "tauri android build",
+    "electron:dev": "vite build --config vite.tauri.config.ts && electron .",
+    "electron:build": "vite build --config vite.tauri.config.ts && electron-builder --win nsis portable --x64",
+    "electron:build:dir": "vite build --config vite.tauri.config.ts && electron-builder --win dir --x64"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
@@ -59,6 +63,8 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.0.0",
     "date-fns": "^3.6.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "embla-carousel-react": "^8.3.0",
     "input-otp": "^1.2.4",
     "jiti": "^2.7.0",

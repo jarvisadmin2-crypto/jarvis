@@ -1,0 +1,70 @@
+name: Build Electron Windows EXE
+
+# Packages the HTML/CSS/JS frontend with Electron into a standalone
+# Windows installer (NSIS setup .exe) plus a portable .exe, and attaches
+# them to the GitHub Release.
+#
+# Triggers:
+# - Publishing a GitHub Release — builds and attaches the installers.
+# - Pushing a version tag (v*) — same, creating the release if needed.
+# - Manual run (Actions tab) — builds and uploads workflow artifacts only.
+#
+# Required repository variable (Settings → Secrets and variables → Actions):
+#   VITE_API_BASE_URL — the deployed J.A.R.V.I.S. API origin, e.g.
+#   https://jarvis.example.com
+# Without it the packaged app launches but cannot sign in or chat.
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-electron-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build frontend and package Electron app (NSIS + portable)
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: pnpm electron:build
+
+      - name: Upload installer artifacts (workflow run download)
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-electron-windows
+          path: |
+            release/*.exe
+          if-no-files-found: error
+
+      - name: Attach installers to the GitHub Release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name || github.ref_name }}
+          files: |
+            release/*.exe
+          fail_on_unmatched_files: true
