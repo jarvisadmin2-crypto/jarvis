@@ -64,6 +64,7 @@ export default function Index() {
   const [hud, setHud] = useState(true);
   const [hudLabels, setHudLabels] = useState(true);
   const [speak, setSpeak] = useState(true);
+  const [drMode, setDrMode] = useState(() => localStorage.getItem("jarvis-dr-mode") === "true");
   const [left, setLeft] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setBoot(false), 1700); return () => clearTimeout(t); }, []);
@@ -92,6 +93,11 @@ export default function Index() {
     return () => document.body.classList.remove("hud-away");
   }, [left, hud, hudLabels]);
 
+  function updateDrMode(enabled: boolean) {
+    setDrMode(enabled);
+    localStorage.setItem("jarvis-dr-mode", String(enabled));
+  }
+
   async function newSession() {
     const row = await apiFetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "New session" }) }).then(r => r.json());
     setSessions(s => [row, ...s]);
@@ -113,7 +119,7 @@ export default function Index() {
     setMessages(m => [...m, { role: "user", content: question, topic: "" }]);
     setThinking(true);
     try {
-      const response = await apiFetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision }) });
+      const response = await apiFetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision, drMode }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.statusMessage || result.message || "The reasoning service could not complete that request.");
       setMessages(m => [...m, { role: "assistant", content: result.content, topic: result.topic, formula: result.formula }]);
@@ -343,10 +349,11 @@ export default function Index() {
               {[
                 ["Background HUD", hud, setHud],
                 ["HUD annotations", hudLabels, setHudLabels],
-                ["Spoken responses", speak, setSpeak]
+                ["Spoken responses", speak, setSpeak],
+                ["Dr mode", drMode, updateDrMode]
               ].map(([title, value, setter]) => (
                 <label className="setting-row" key={title as string}>
-                  <span><b>{title as string}</b><small>Control your command interface behaviour</small></span>
+                  <span><b>{title as string}</b><small>{title === "Dr mode" ? "Explain medical terms in clear, everyday language" : "Control your command interface behaviour"}</small></span>
                   <input type="checkbox" checked={value as boolean} onChange={e => (setter as (v: boolean) => void)(e.target.checked)} />
                 </label>
               ))}

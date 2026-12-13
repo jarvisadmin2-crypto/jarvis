@@ -70,8 +70,9 @@ async function resolveGeminiModels(apiKey: string) {
 }
 
 export default defineHandler(async (event) => {
-  const body = await readBody<{ sessionId?: string; question?: string }>(event);
+  const body = await readBody<{ sessionId?: string; question?: string; drMode?: boolean }>(event);
   const question = body?.question?.trim();
+  const drMode = body?.drMode === true;
   const userId = event.context.userId as string;
   if (!question || !body?.sessionId) {
     throw createError({ statusCode: 400, statusMessage: "A question and session are required." });
@@ -95,8 +96,11 @@ export default defineHandler(async (event) => {
   contents.push({ role: "user", parts: [{ text: question }] });
 
   const models = (await resolveGeminiModels(GEMINI_API_KEY)).slice(0, 2);
+  const modeInstruction = drMode
+    ? "Dr mode is enabled. When the question is medical, begin with a short plain-English summary, explain every necessary medical term in everyday words, use short sentences and practical next steps, and avoid unexplained abbreviations. Keep all safety guidance: do not diagnose, prescribe, or give individualized doses; clearly flag emergencies and uncertainty."
+    : "Dr mode is off. Use your normal precise, technical level, while still explaining concepts clearly when helpful.";
   const requestBody = JSON.stringify({
-    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+    systemInstruction: { parts: [{ text: `${SYSTEM_INSTRUCTION}\n\n${modeInstruction}` }] },
     contents,
     generationConfig: {
       temperature: 0.35,
