@@ -56,6 +56,9 @@
   font-size: 9px;
   letter-spacing: .08em;
 }
+.conversation-panel > header .conversation-actions { display: flex; align-items: center; gap: 8px; }
+.conversation-panel > header .clear-chat-logs { border-color: #784c54; color: #ffd6d6; }
+.conversation-panel > header .clear-chat-logs:hover { border-color: #f08080; background: #321c25; }
 .conversation-thread { display: flex; flex: 1; flex-direction: column; gap: 12px; overflow-y: auto; padding: 16px; }
 .conversation-message { max-width: 91%; padding: 12px 14px; border: 1px solid #1b394a; border-radius: 4px 12px 12px; background: #0d202c; }
 .conversation-message.operator { align-self: flex-end; border-color: #285b77; border-radius: 12px 4px 12px 12px; background: #102a3b; }
@@ -68,6 +71,7 @@
 @media (max-width: 640px) {
   .conversation-panel { min-height: 340px; max-height: 58vh; }
   .conversation-panel > header { align-items: flex-start; padding: 12px; }
+  .conversation-panel > header .conversation-actions { flex-wrap: wrap; justify-content: flex-end; }
   .conversation-panel > header button { font-size: 8px; }
   .conversation-thread { padding: 12px; }
   .conversation-message { max-width: 96%; }

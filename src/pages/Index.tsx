@@ -235,10 +235,12 @@ export default function Index() {
   }
 
   async function clearHistory() {
+    if (!window.confirm("Clear all chat logs and session history? This cannot be undone.")) return;
     await Promise.all(sessions.map(s => apiFetch(`/api/sessions/${s.id}`, { method: "DELETE" })));
     setSessions([]);
     setSession(null);
     setMessages([]);
+    setChatOpen(false);
     setDrawer(false);
   }
 
@@ -323,7 +325,7 @@ export default function Index() {
                     <div className="card-foot"><span>JARVIS / RESPONSE SYNTHESIS</span><span>EN-GB <Volume2 size={12} /></span></div>
                   </div> : (
                     <section className="conversation-panel" aria-label="Current conversation">
-                      <header><div><span>CONTINUING SESSION</span><small>{session?.title || "CURRENT SESSION"}</small></div><button onClick={() => setChatOpen(false)}>LATEST RESPONSE <X size={14} /></button></header>
+                      <header><div><span>CONTINUING SESSION</span><small>{session?.title || "CURRENT SESSION"}</small></div><div className="conversation-actions"><button className="clear-chat-logs" onClick={() => void clearHistory()}><Trash2 size={13} /> CLEAR CHAT LOGS</button><button onClick={() => setChatOpen(false)}>LATEST RESPONSE <X size={14} /></button></div></header>
                       <div className="conversation-thread">
                         {messages.map((message, index) => (
                           <article className={`conversation-message ${message.role === "assistant" ? "assistant" : "operator"}`} key={`${index}-${message.role}`}>
@@ -437,7 +439,7 @@ export default function Index() {
                 </button>
               ))}
             </div>
-            <button className="clear-history" onClick={() => void clearHistory()}><Trash2 size={14} /> CLEAR ALL HISTORY</button>
+            <button className="clear-history" onClick={() => void clearHistory()}><Trash2 size={14} /> CLEAR CHAT LOGS</button>
           </aside>
         </div>
       )}
