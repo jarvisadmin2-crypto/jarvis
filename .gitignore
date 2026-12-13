@@ -28,4 +28,8 @@ dist-ssr
 /playwright-report/
 /playwright/.cache/
 .last-run.json
+
+# Tauri build output
+/src-tauri/target/
+
 .dyad/

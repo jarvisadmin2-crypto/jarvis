@@ -1,0 +1,16 @@
+[package]
+name = "jarvis"
+version = "1.0.0"
+description = "J.A.R.V.I.S. standalone application"
+authors = ["Legally Distinguished Industries"]
+edition = "2021"
+rust-version = "1.77.2"
+
+[build-dependencies]
+tauri-build = { version = "2" }
+
+[dependencies]
+tauri = { version = "2" }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

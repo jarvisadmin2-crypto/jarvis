@@ -6,6 +6,7 @@ import path from "path";
 import { nitro } from "nitro/vite";
 
 export default defineConfig(() => ({
+  base: process.env.TAURI_ENV_PLATFORM ? "./" : "/",
   server: {
     host: "::",
     port: 8080,

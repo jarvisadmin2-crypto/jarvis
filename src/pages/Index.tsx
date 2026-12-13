@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { pipeline } from "@huggingface/transformers";
 import { Link } from "react-router-dom";
 import { Activity, Eye, History, Mic, Plus, Send, Shield, ShieldCheck, Volume2, X, ChevronRight, Trash2, Power, Radio } from "lucide-react";
+import { apiFetch } from "@/lib/api-url";
 import { authClient, useAuthSession } from "@/lib/auth-client";
 import ModelViewer from "@/components/ModelViewer";
 import WeatherWidget from "@/components/WeatherWidget";
@@ -8,6 +10,30 @@ import WeatherWidget from "@/components/WeatherWidget";
 type Session = { id: string; title: string; topic: string; last_message: string; message_count: number };
 type Message = { role: string; content: string; topic: string; formula?: string };
 const prompts = ["Explain how a black hole forms", "Calculate escape velocity from Earth", "Design a practical lunar habitat", "Summarise the fall of the Roman Republic"];
+type LocalSpeechRecognizer = (audio: string) => Promise<string | { text: string }>;
+let localSpeechModel: Promise<LocalSpeechRecognizer> | null = null;
+
+async function transcribeLocally(audio: Blob, onProgress: (status: string) => void) {
+  if (!localSpeechModel) {
+    localSpeechModel = pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny.en", {
+      progress_callback: (event: { status?: string; progress?: number }) => {
+        if (event.status === "progress" && typeof event.progress === "number") onProgress(`Downloading speech model · ${Math.round(event.progress)}%`);
+        else if (event.status === "done") onProgress("Preparing local speech model…");
+      },
+    }) as unknown as Promise<LocalSpeechRecognizer>;
+  }
+  const transcriber = await localSpeechModel;
+  const audioUrl = URL.createObjectURL(audio);
+  try {
+    const result = await transcriber(audioUrl);
+    return typeof result === "string" ? result : result.text;
+  } catch (error) {
+    localSpeechModel = null;
+    throw error;
+  } finally {
+    URL.revokeObjectURL(audioUrl);
+  }
+}
 
 function inferDelivery(text: string) {
   const message = text.toLowerCase();
@@ -29,8 +55,11 @@ export default function Index() {
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const [vision, setVision] = useState(false);
   const [hud, setHud] = useState(true);
   const [hudLabels, setHudLabels] = useState(true);
@@ -38,14 +67,16 @@ export default function Index() {
   const [left, setLeft] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setBoot(false), 1700); return () => clearTimeout(t); }, []);
-  useEffect(() => () => { recognitionRef.current?.abort(); }, []);
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
   useEffect(() => {
     if (!user) return;
-    fetch("/api/sessions").then(r => r.json()).then(async rows => {
+    apiFetch("/api/sessions").then(r => r.json()).then(async rows => {
       setSessions(rows);
       if (rows.length) {
         setSession(rows[0]);
-        setMessages(await fetch(`/api/messages/${rows[0].id}`).then(x => x.json()));
+        setMessages(await apiFetch(`/api/messages/${rows[0].id}`).then(x => x.json()));
       }
     }).catch(() => { });
   }, [user]);
@@ -62,7 +93,7 @@ export default function Index() {
   }, [left, hud, hudLabels]);
 
   async function newSession() {
-    const row = await fetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "New session" }) }).then(r => r.json());
+    const row = await apiFetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "New session" }) }).then(r => r.json());
     setSessions(s => [row, ...s]);
     setSession(row);
     setMessages([]);
@@ -74,7 +105,7 @@ export default function Index() {
     if (!question.trim()) return;
     let active = session;
     if (!active) {
-      active = await fetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "New session" }) }).then(r => r.json());
+      active = await apiFetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "New session" }) }).then(r => r.json());
       setSession(active);
       setSessions(s => [active!, ...s]);
     }
@@ -82,9 +113,9 @@ export default function Index() {
     setMessages(m => [...m, { role: "user", content: question, topic: "" }]);
     setThinking(true);
     try {
-      const result = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision }) }).then(r => r.json());
+      const result = await apiFetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision }) }).then(r => r.json());
       setMessages(m => [...m, { role: "assistant", content: result.content, topic: result.topic, formula: result.formula }]);
-      setSessions(await fetch("/api/sessions").then(r => r.json()));
+      setSessions(await apiFetch("/api/sessions").then(r => r.json()));
       if (speak && "speechSynthesis" in window) {
         const utterance = new SpeechSynthesisUtterance(result.content);
         const baseRate = Number(localStorage.getItem("jarvis-voice-rate") || ".89");
@@ -108,91 +139,65 @@ export default function Index() {
   }
 
   async function voice() {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      recognitionRef.current = null;
+    if (recorderRef.current) {
+      recorderRef.current.stop();
       setSpeaking(false);
-      setVoiceStatus("");
+      setTranscribing(true);
+      setVoiceStatus("Transcribing on this device…");
       return;
     }
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceStatus("Speech recognition is not available in this browser. Try a current version of Chrome or Edge.");
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setVoiceStatus("This device does not support in-app microphone recording.");
       return;
     }
     if ("speechSynthesis" in window) speechSynthesis.cancel();
-
-    let useLocal = false;
-    if (Recognition.available && Recognition.install) {
-      try {
-        let availability = await Recognition.available({ langs: ["en-GB"], processLocally: true });
-        if (availability === "downloadable") {
-          setVoiceStatus("Preparing offline English speech recognition…");
-          await Recognition.install({ langs: ["en-GB"] });
-          availability = await Recognition.available({ langs: ["en-GB"], processLocally: true });
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      audioChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recorder.ondataavailable = event => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        const audio = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        audioChunksRef.current = [];
+        if (!audio.size) {
+          setTranscribing(false);
+          setVoiceStatus("No audio was recorded. Tap the microphone and try again.");
+          return;
         }
-        useLocal = availability === "available";
-      } catch {
-        useLocal = false;
-      }
-    }
-
-    const startRecognition = (localOnly: boolean) => {
-      const rec = new Recognition();
-      recognitionRef.current = rec;
-      rec.lang = "en-GB";
-      rec.continuous = false;
-      rec.interimResults = true;
-      if ("processLocally" in rec) rec.processLocally = localOnly;
-      rec.onstart = () => { setSpeaking(true); setVoiceStatus(localOnly ? "Listening on this device — speak now." : "Listening — speak now."); };
-      rec.onresult = event => {
-        const text = Array.from(event.results).map(result => result[0].transcript).join("").trim();
-        setInput(text);
-        const last = event.results[event.results.length - 1];
-        if (last?.isFinal && text) {
+        try {
+          const text = (await transcribeLocally(audio, setVoiceStatus)).trim();
+          if (!text) {
+            setVoiceStatus("No speech was detected. Tap the microphone and try again.");
+            return;
+          }
           setInput("");
-          setVoiceStatus("Heard you — preparing a response.");
+          setVoiceStatus("Transcription complete — preparing a response.");
           if (/new session/i.test(text)) void newSession();
           else void send(text);
+        } catch {
+          setVoiceStatus("Could not load or run the local speech model. Check internet once to download it, then try again.");
+        } finally {
+          setTranscribing(false);
         }
       };
-      rec.onerror = event => {
-        if (event.error === "network" && localOnly) {
-          setVoiceStatus("Offline recognition unavailable here. Trying the browser speech service…");
-          startRecognition(false);
-          return;
-        }
-        const errors: Record<string, string> = {
-          "not-allowed": "Microphone access is blocked. Allow microphone access in your browser settings.",
-          "service-not-allowed": "Speech recognition is blocked by the browser. Try a current version of Chrome or Edge.",
-          "audio-capture": "No microphone was detected. Check that one is connected and enabled.",
-          network: "The browser speech service is unreachable. Check your connection or use a browser with on-device recognition enabled.",
-          "no-speech": "No speech was detected. Tap the microphone and try again.",
-        };
-        setVoiceStatus(errors[event.error] || `Microphone error: ${event.error}. Try again.`);
-      };
-      rec.onend = () => {
-        if (recognitionRef.current === rec) {
-          recognitionRef.current = null;
-          setSpeaking(false);
-        }
-      };
-      try {
-        rec.start();
-        setVoiceStatus(localOnly ? "Starting offline microphone…" : "Starting microphone…");
-      } catch {
-        if (localOnly) {
-          startRecognition(false);
-          return;
-        }
-        recognitionRef.current = null;
-        setSpeaking(false);
-        setVoiceStatus("Could not start the microphone. Please try again.");
-      }
-    };
-
-    if (useLocal) setVoiceStatus("Using offline speech recognition.");
-    startRecognition(useLocal);
+      recorder.start();
+      setSpeaking(true);
+      setVoiceStatus("Recording — tap the microphone again when you’re done.");
+    } catch (error) {
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      const name = error instanceof DOMException ? error.name : "";
+      setVoiceStatus(name === "NotAllowedError"
+        ? "Microphone permission is required. Allow access in app settings and try again."
+        : "Could not open the microphone. Check that one is connected and enabled.");
+    }
   }
 
   async function capture() {
@@ -207,7 +212,7 @@ export default function Index() {
   }
 
   async function clearHistory() {
-    await Promise.all(sessions.map(s => fetch(`/api/sessions/${s.id}`, { method: "DELETE" })));
+    await Promise.all(sessions.map(s => apiFetch(`/api/sessions/${s.id}`, { method: "DELETE" })));
     setSessions([]);
     setSession(null);
     setMessages([]);
@@ -311,15 +316,15 @@ export default function Index() {
               </div>
               <div className="input-dock">
                 <div className="input-tools">
-                  <button className={`voice-button ${speaking ? "recording" : ""}`} onClick={voice} aria-label={speaking ? "Stop listening" : "Start voice input"} aria-pressed={speaking} title={speaking ? "Stop listening" : "Start voice input"}><Mic size={20} /></button>
+                  <button className={`voice-button ${speaking ? "recording" : ""}`} onClick={voice} disabled={transcribing} aria-label={speaking ? "Stop recording and transcribe" : "Start voice recording"} aria-pressed={speaking} title={speaking ? "Stop recording and transcribe" : transcribing ? "Transcribing locally…" : "Start voice recording"}><Mic size={20} /></button>
                   <button className={`vision-button ${vision ? "selected" : ""}`} onClick={() => void capture()}><Eye size={17} /><span>SCREEN VISION</span></button>
                 </div>
                 <div className="input-wrap">
                   <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={speaking ? "Listening…" : "Transmit a command to the system…"} />
                   <button onClick={() => void send()} disabled={thinking}><Send size={17} /></button>
                 </div>
-                {voiceStatus && <span className={`voice-status ${speaking ? "active" : ""}`} role="status">{voiceStatus}</span>}
-                <span className="input-hint">{speaking ? "LISTENING · LIVE TRANSCRIPTION" : "ENTER TO TRANSMIT · SHIFT + ENTER FOR NEW LINE"}</span>
+                {voiceStatus && <span className={`voice-status ${speaking || transcribing ? "active" : ""}`} role="status">{voiceStatus}</span>}
+                <span className="input-hint">{speaking ? "RECORDING · TAP MIC TO TRANSCRIBE" : transcribing ? "LOCAL MODEL · TRANSCRIBING AUDIO" : "ENTER TO TRANSMIT · SHIFT + ENTER FOR NEW LINE"}</span>
               </div>
             </>
           ) : section === "WEATHER" ? (
@@ -382,7 +387,7 @@ export default function Index() {
               {sessions.map(s => (
                 <button key={s.id} onClick={async () => {
                   setSession(s);
-                  setMessages(await fetch(`/api/messages/${s.id}`).then(r => r.json()));
+                  setMessages(await apiFetch(`/api/messages/${s.id}`).then(r => r.json()));
                   setDrawer(false);
                 }}>
                   <span>{s.topic}</span><b>{s.title}</b><small>{s.last_message}</small>
@@ -397,13 +402,4 @@ export default function Index() {
   );
 }
 
-declare global { interface Window { SpeechRecognition?: SpeechRecognitionConstructor; webkitSpeechRecognition?: SpeechRecognitionConstructor; } }
-interface SpeechRecognitionConstructor {
-  new (): SpeechRecognition;
-  available?: (options: { langs: string[]; processLocally: boolean }) => Promise<string>;
-  install?: (options: { langs: string[] }) => Promise<boolean>;
-}
-interface SpeechRecognition extends EventTarget { lang: string; continuous: boolean; interimResults: boolean; processLocally?: boolean; onstart: (() => void) | null; onresult: ((e: SpeechRecognitionEvent) => void) | null; onerror: ((e: SpeechRecognitionErrorEvent) => void) | null; onend: (() => void) | null; start(): void; stop(): void }
-interface SpeechRecognitionEvent extends Event { results: SpeechRecognitionResultList }
-interface SpeechRecognitionErrorEvent extends Event { error: string }
 declare global { interface Window { ImageCapture?: new (track: MediaStreamTrack) => { grabFrame(): Promise<ImageBitmap> } } }
