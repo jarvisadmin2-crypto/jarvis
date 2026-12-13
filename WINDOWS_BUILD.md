@@ -50,8 +50,22 @@ requests have nowhere to go.
 ## Automated builds (GitHub Actions)
 
 `.github/workflows/windows-build.yml` builds the NSIS setup and MSI on a
-Windows runner and uploads them as workflow artifacts. Trigger it manually
-from the Actions tab ("Build Windows installer") or by pushing a `v*` tag.
+Windows runner. Two ways to use it:
+
+- **Manual run:** Actions tab → "Build Windows installer" → "Run workflow".
+  Download the installers from the finished run's Artifacts section.
+- **Release with `.exe` attached:** push a version tag — the workflow builds
+  and attaches the setup `.exe`, the `.msi`, and the portable `.exe` to the
+  GitHub Release for that tag automatically:
+
+  ```powershell
+  git tag v1.0.1
+  git push origin v1.0.1
+  ```
+
+  Note: creating a release from the GitHub web UI with a tag like `madebyhuman`
+  does **not** trigger this — the tag must start with `v` (e.g. `v1.0.1`), and
+  GitHub's automatic "Source code (zip/tar.gz)" assets are not the app binary.
 
 Set the repository variable `VITE_API_BASE_URL` (Settings → Secrets and
 variables → Actions → Variables) to your deployed API origin first — it is
