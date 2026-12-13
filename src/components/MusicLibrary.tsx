@@ -83,6 +83,7 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
   function selectTrack(track: Track) {
     setSelected(track);
     setPlaying(true);
+    void openFloatingOverlay();
   }
 
   function playLink() {

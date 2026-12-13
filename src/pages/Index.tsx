@@ -318,7 +318,7 @@ export default function Index() {
             </div>
             <div className="heading-clock"><span>LOCAL TIME</span><b>{new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</b></div>
           </div>
-          <MusicLibrary requestQuery={musicRequest} compact={section !== "MUSIC"} />
+          <MusicLibrary requestQuery={musicRequest} compact={section !== "MUSIC" || left} />
           {section === "MUSIC" ? null : section === "COMMAND" ? (
             <>
               <div className="command-grid">
