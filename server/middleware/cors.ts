@@ -12,7 +12,7 @@ export default defineHandler((event) => {
 
   setResponseHeader(event, "Access-Control-Allow-Origin", origin);
   setResponseHeader(event, "Access-Control-Allow-Credentials", "true");
-  setResponseHeader(event, "Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+  setResponseHeader(event, "Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
   setResponseHeader(event, "Access-Control-Allow-Headers", "Content-Type, Authorization");
   setResponseHeader(event, "Vary", "Origin");
 

@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import AuthPage from "./pages/auth/AuthPage";
+import OwnerDashboard from "./pages/admin/OwnerDashboard";
 import VoicePicker from "@/components/VoicePicker";
 
 const queryClient = new QueryClient();
@@ -15,6 +16,7 @@ const App = () => (
       <Route path="/" element={<Index />} />
       <Route path="/auth/:path" element={<AuthPage />} />
       <Route path="/auth/verify-email" element={<AuthPage />} />
+      <Route path="/admin/security" element={<OwnerDashboard />} />
       <Route path="*" element={<NotFound />} />
     </Routes><VoicePicker /></BrowserRouter></TooltipProvider>
   </QueryClientProvider>

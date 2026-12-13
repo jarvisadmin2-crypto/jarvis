@@ -75,8 +75,8 @@ export default defineHandler(async (event) => {
   const drMode = body?.drMode === true;
   const therapistMode = body?.therapistMode === true;
   const userId = event.context.userId as string;
-  if (!question || !body?.sessionId) {
-    throw createError({ statusCode: 400, statusMessage: "A question and session are required." });
+  if (!question || question.length > 8000 || !body?.sessionId) {
+    throw createError({ statusCode: 400, statusMessage: "A question (up to 8,000 characters) and session are required." });
   }
   if (!GEMINI_API_KEY) {
     throw createError({ statusCode: 503, statusMessage: "J.A.R.V.I.S. needs a server-side GEMINI_API_KEY before live reasoning can be enabled." });

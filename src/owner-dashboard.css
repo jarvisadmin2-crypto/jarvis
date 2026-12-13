@@ -1,0 +1,411 @@
+/* Owner security console + safety-report form (Settings) */
+.owner-shell {
+  min-height: 100vh;
+  padding: 28px 18px 64px;
+  color: var(--science-text, #e2f1f5);
+  background-color: var(--science-bg, #07111a);
+  background-image: radial-gradient(ellipse at 50% 0%, #10283a 0%, #091721 46%, #07111a 82%);
+}
+
+.owner-header {
+  max-width: 1180px;
+  margin: 0 auto 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.owner-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--science-cyan, #55dff0);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-decoration: none;
+}
+
+.owner-kicker {
+  margin: 14px 0 4px;
+  color: var(--science-muted, #89a7b5);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .18em;
+}
+
+.owner-header h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 44px);
+  letter-spacing: .02em;
+}
+
+.owner-sub {
+  max-width: 640px;
+  margin: 8px 0 0;
+  color: var(--science-muted, #89a7b5);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.owner-refresh,
+.owner-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid #2a5268;
+  border-radius: 9px;
+  background: #0d2231;
+  color: #d9f6ff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.owner-refresh:hover,
+.owner-button:hover { border-color: #3b95b1; background: #102c3f; }
+.owner-refresh:disabled { opacity: .55; cursor: wait; }
+.owner-refresh .spinning { animation: science-spin .9s linear infinite; }
+
+.owner-state {
+  max-width: 560px;
+  margin: 12vh auto 0;
+  padding: 34px 28px;
+  border: 1px solid #2a5268;
+  border-radius: 16px;
+  background: #0b1a26;
+  text-align: center;
+  box-shadow: 0 24px 70px #02080d88;
+}
+
+.owner-state svg { color: var(--science-cyan, #55dff0); }
+.owner-state h1 { margin: 14px 0 8px; font-size: 26px; }
+.owner-state p { color: var(--science-muted, #89a7b5); line-height: 1.6; font-size: 14px; }
+.owner-state .owner-button { margin-top: 14px; }
+
+.owner-alert,
+.owner-notice {
+  max-width: 1180px;
+  margin: 0 auto 16px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.owner-alert { border: 1px solid #7a3b3b; background: #2a1414; color: #ffd9d9; }
+.owner-notice { border: 1px solid #2a6b4f; background: #0e241b; color: #c9f2df; }
+
+.owner-stat-grid {
+  max-width: 1180px;
+  margin: 0 auto 20px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.owner-stat {
+  padding: 16px 18px;
+  border: 1px solid #24475b;
+  border-radius: 12px;
+  background: #0b1a26;
+}
+
+.owner-stat span {
+  display: block;
+  color: var(--science-muted, #89a7b5);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.owner-stat b {
+  display: block;
+  margin-top: 6px;
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.owner-stat.danger { border-color: #7a3b3b; }
+.owner-stat.danger b { color: #ff9d9d; }
+
+.owner-panel {
+  max-width: 1180px;
+  margin: 0 auto 20px;
+  padding: 20px;
+  border: 1px solid #24475b;
+  border-radius: 14px;
+  background: #0b1a26;
+  box-shadow: 0 16px 48px #02080d55;
+}
+
+.owner-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.owner-panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 19px;
+}
+
+.owner-panel-head h2 svg { color: var(--science-cyan, #55dff0); }
+
+.owner-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.owner-filters label,
+.owner-report-card label {
+  display: grid;
+  gap: 5px;
+  color: var(--science-muted, #89a7b5);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.owner-filters select,
+.owner-filters input,
+.owner-report-card select {
+  padding: 8px 10px;
+  border: 1px solid #2a5268;
+  border-radius: 8px;
+  background: #081722;
+  color: #e2f1f5;
+  font-size: 13px;
+}
+
+.owner-empty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed #2a5268;
+  border-radius: 10px;
+  color: var(--science-muted, #89a7b5);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.owner-table-wrap { overflow-x: auto; }
+
+.owner-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.owner-table th {
+  padding: 9px 10px;
+  border-bottom: 1px solid #24475b;
+  color: var(--science-muted, #89a7b5);
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.owner-table td {
+  padding: 10px;
+  border-bottom: 1px solid #16293a;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.owner-table td small {
+  display: block;
+  max-width: 260px;
+  margin-top: 3px;
+  color: var(--science-muted, #89a7b5);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.severity-badge,
+.report-status,
+.report-category {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.severity-info { background: #12303f; color: #9fdcff; }
+.severity-warning { background: #3a2c10; color: #ffd98a; }
+.severity-high { background: #3d1717; color: #ff9d9d; }
+
+.risk-note { color: #ff9d9d !important; font-weight: 700; }
+
+.owner-report-list { display: grid; gap: 12px; }
+
+.owner-report-card {
+  padding: 16px 18px;
+  border: 1px solid #24475b;
+  border-radius: 12px;
+  background: #0d2030;
+}
+
+.owner-report-card header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.report-category { background: #12303f; color: #9fdcff; }
+.status-open { background: #3a2c10; color: #ffd98a; }
+.status-reviewing { background: #12303f; color: #9fdcff; }
+.status-resolved { background: #0e2a1e; color: #8fe6bd; }
+
+.owner-report-card p {
+  margin: 12px 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.owner-report-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  align-items: flex-end;
+  color: var(--science-muted, #89a7b5);
+  font-size: 12px;
+}
+
+.owner-report-card footer label { margin-left: auto; }
+
+/* Safety-report form inside Settings */
+.safety-report-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #24475b;
+}
+
+.safety-report-form h4 {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: .14em;
+}
+
+.safety-report-form > p {
+  margin: 0;
+  color: var(--science-muted, #89a7b5);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.safety-report-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--science-muted, #89a7b5);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.safety-report-form select,
+.safety-report-form textarea {
+  padding: 10px 12px;
+  border: 1px solid #2a5268;
+  border-radius: 9px;
+  background: #081722;
+  color: #e2f1f5;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: normal;
+}
+
+.safety-report-form textarea { min-height: 96px; resize: vertical; }
+
+.safety-report-form > button {
+  justify-self: start;
+  padding: 10px 18px;
+  border: 1px solid #2a5268;
+  border-radius: 9px;
+  background: #0d2231;
+  color: #d9f6ff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  cursor: pointer;
+}
+
+.safety-report-form > button:hover { border-color: #3b95b1; }
+.safety-report-form > button:disabled { opacity: .55; cursor: wait; }
+
+.safety-report-error { margin: 0; color: #ff9d9d; font-size: 12px; }
+.safety-report-sent { margin: 0; color: #8fe6bd; font-size: 12px; }
+
+.owner-console-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid #7a3b3b;
+  border-radius: 9px;
+  background: #2a1414;
+  color: #ffd9d9;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-decoration: none;
+}
+
+.owner-console-link:hover { border-color: #a34a4a; }
+
+@media (min-width: 760px) {
+  .owner-stat-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .owner-panel { padding: 16px 12px; }
+  .owner-table thead { display: none; }
+  .owner-table tr {
+    display: block;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid #24475b;
+    border-radius: 10px;
+    background: #0d2030;
+  }
+  .owner-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    border-bottom: none;
+    padding: 5px 0;
+  }
+  .owner-table td::before {
+    content: attr(data-label);
+    color: var(--science-muted, #89a7b5);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .owner-table td small { max-width: 180px; }
+  .owner-report-card footer label { margin-left: 0; }
+}

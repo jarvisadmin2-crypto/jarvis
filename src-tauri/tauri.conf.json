@@ -28,9 +28,19 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis", "msi"],
     "category": "Productivity",
     "shortDescription": "Scientific AI command assistant",
-    "longDescription": "A local-first AI assistant with on-device speech transcription."
+    "longDescription": "A local-first AI assistant with on-device speech transcription. Sign-in, chat history, and AI responses use the deployed J.A.R.V.I.S. API.",
+    "icon": ["icons/icon.ico"],
+    "publisher": "Legally Distinguished Industries",
+    "copyright": "Copyright © Legally Distinguished Industries",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"]
+      }
+    }
   }
 }

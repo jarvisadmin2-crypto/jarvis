@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { pipeline } from "@huggingface/transformers";
 import { Link } from "react-router-dom";
 import { Activity, Eye, History, Mic, Plus, Send, Shield, ShieldCheck, Volume2, X, ChevronRight, Trash2, Power, Radio, MessageCircle } from "lucide-react";
@@ -76,8 +76,23 @@ export default function Index() {
   const [drMode, setDrMode] = useState(() => localStorage.getItem("jarvis-dr-mode") === "true");
   const [therapistMode, setTherapistMode] = useState(() => localStorage.getItem("jarvis-therapist-mode") === "true");
   const [left, setLeft] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [reportCategory, setReportCategory] = useState("account");
+  const [reportDescription, setReportDescription] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [reportSent, setReportSent] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setBoot(false), 1700); return () => clearTimeout(t); }, []);
+  useEffect(() => {
+    if (!user) { setIsOwner(false); return; }
+    let cancelled = false;
+    apiFetch("/api/admin/status")
+      .then(r => r.json())
+      .then(status => { if (!cancelled) setIsOwner(status?.isOwner === true); })
+      .catch(() => { if (!cancelled) setIsOwner(false); });
+    return () => { cancelled = true; };
+  }, [user]);
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
   }, []);
@@ -248,6 +263,28 @@ export default function Index() {
     } catch { setVision(false); }
   }
 
+  async function submitSafetyReport(event: FormEvent) {
+    event.preventDefault();
+    setReportBusy(true);
+    setReportError("");
+    setReportSent(false);
+    try {
+      const response = await apiFetch("/api/safety-reports", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ category: reportCategory, description: reportDescription.trim() }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.statusMessage || result?.message || "The report could not be sent.");
+      setReportDescription("");
+      setReportSent(true);
+    } catch (error) {
+      setReportError(error instanceof Error ? error.message : "The report could not be sent.");
+    } finally {
+      setReportBusy(false);
+    }
+  }
+
   async function clearHistory() {
     if (!window.confirm("Clear all chat logs and session history? This cannot be undone.")) return;
     await Promise.all(sessions.map(s => apiFetch(`/api/sessions/${s.id}`, { method: "DELETE" })));
@@ -409,6 +446,26 @@ export default function Index() {
                 </label>
               ))}
               <button className="signout" onClick={() => authClient.signOut({})}>SIGN OUT <Power size={15} /></button>
+              {isOwner && <Link className="owner-console-link" to="/admin/security"><Shield size={14} /> OWNER SECURITY CONSOLE</Link>}
+              <form className="safety-report-form" onSubmit={submitSafetyReport}>
+                <h4>REPORT A SAFETY CONCERN</h4>
+                <p>Send a concern about your account or a conversation to the owner. Reports are kept for 90 days. Please do not include passwords, tokens, or other people’s private details.</p>
+                <label>
+                  CATEGORY
+                  <select value={reportCategory} onChange={e => setReportCategory(e.target.value)}>
+                    <option value="account">Account security</option>
+                    <option value="conversation">Conversation concern</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label>
+                  WHAT HAPPENED?
+                  <textarea required minLength={10} maxLength={2000} value={reportDescription} onChange={e => setReportDescription(e.target.value)} placeholder="Describe the concern in your own words…" />
+                </label>
+                {reportError && <p className="safety-report-error" role="alert">{reportError}</p>}
+                {reportSent && <p className="safety-report-sent" role="status">Report sent. Thank you — the owner can review it in the security console.</p>}
+                <button type="submit" disabled={reportBusy}>{reportBusy ? "SENDING…" : "SEND REPORT"}</button>
+              </form>
             </div>
           )}
         </section>
