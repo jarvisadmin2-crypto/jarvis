@@ -180,10 +180,8 @@ export default function Index() {
             setVoiceStatus("No speech was detected. Tap the microphone and try again.");
             return;
           }
-          setInput("");
-          setVoiceStatus("Transcription complete — preparing a response.");
-          if (/new session/i.test(text)) void newSession();
-          else void send(text);
+          setInput(text);
+          setVoiceStatus("Transcript ready — review it, then press send.");
         } catch {
           setVoiceStatus("Could not load or run the local speech model. Check internet once to download it, then try again.");
         } finally {
