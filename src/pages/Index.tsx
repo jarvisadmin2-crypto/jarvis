@@ -113,7 +113,9 @@ export default function Index() {
     setMessages(m => [...m, { role: "user", content: question, topic: "" }]);
     setThinking(true);
     try {
-      const result = await apiFetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision }) }).then(r => r.json());
+      const response = await apiFetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.statusMessage || result.message || "The reasoning service could not complete that request.");
       setMessages(m => [...m, { role: "assistant", content: result.content, topic: result.topic, formula: result.formula }]);
       setSessions(await apiFetch("/api/sessions").then(r => r.json()));
       if (speak && "speechSynthesis" in window) {
@@ -131,8 +133,9 @@ export default function Index() {
         speechSynthesis.cancel();
         speechSynthesis.speak(utterance);
       }
-    } catch {
-      setMessages(m => [...m, { role: "assistant", content: "The command link is unavailable, sir. I shall preserve your enquiry until the connection is restored.", topic: "SYSTEM", formula: "CONNECTION STATUS: OFFLINE" }]);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "The reasoning service could not complete that request.";
+      setMessages(m => [...m, { role: "assistant", content: `I couldn't complete that analysis: ${reason}`, topic: "SYSTEM", formula: "REASONING SERVICE / UNAVAILABLE" }]);
     } finally {
       setThinking(false);
     }
