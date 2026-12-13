@@ -1,6 +1,6 @@
 # Live reasoning setup
 
-`/api/ask` checks which Gemini text-generation models the configured key can access, then tries the newest available Flash model first (and Pro only if no Flash model is available). If Google reports temporary overload, it automatically tries the next available model. It uses recent messages from the active session. The API key is read only by Nitro on the server; never add it to a `VITE_*` variable or browser code.
+`/api/ask` checks which Gemini text-generation models the configured key can access, then tries the newest available Flash model first (and Pro only if no Flash model is available). If the first model is still pending after 2.2 seconds, it starts one alternate model request in parallel and uses the first successful answer. This can use quota for both requests if the provider does not stop processing the cancelled request. It uses recent messages from the active session. The API key is read only by Nitro on the server; never add it to a `VITE_*` variable or browser code.
 
 Create a Gemini API key in Google AI Studio and set it as `GEMINI_API_KEY` in the server's private environment configuration. Free-tier model availability and request quotas can change. If the quota is unavailable or exhausted, J.A.R.V.I.S. reports that clearly instead of returning canned prototype answers.
 
