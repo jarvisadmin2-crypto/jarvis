@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { pipeline } from "@huggingface/transformers";
 import { Link } from "react-router-dom";
-import { Activity, Eye, History, Mic, Plus, Send, Shield, ShieldCheck, Volume2, X, ChevronRight, Trash2, Power, Radio } from "lucide-react";
+import { Activity, Eye, History, Mic, Plus, Send, Shield, ShieldCheck, Volume2, X, ChevronRight, Trash2, Power, Radio, MessageCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api-url";
 import { authClient, useAuthSession } from "@/lib/auth-client";
 import ModelViewer from "@/components/ModelViewer";
@@ -53,6 +53,9 @@ export default function Index() {
   const [session, setSession] = useState<Session | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [chatOpen, setChatOpen] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -65,12 +68,19 @@ export default function Index() {
   const [hudLabels, setHudLabels] = useState(true);
   const [speak, setSpeak] = useState(true);
   const [drMode, setDrMode] = useState(() => localStorage.getItem("jarvis-dr-mode") === "true");
+  const [therapistMode, setTherapistMode] = useState(() => localStorage.getItem("jarvis-therapist-mode") === "true");
   const [left, setLeft] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setBoot(false), 1700); return () => clearTimeout(t); }, []);
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
   }, []);
+  useEffect(() => {
+    if (chatOpen) {
+      inputRef.current?.focus();
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [chatOpen, messages, thinking]);
   useEffect(() => {
     if (!user) return;
     apiFetch("/api/sessions").then(r => r.json()).then(async rows => {
@@ -98,11 +108,17 @@ export default function Index() {
     localStorage.setItem("jarvis-dr-mode", String(enabled));
   }
 
+  function updateTherapistMode(enabled: boolean) {
+    setTherapistMode(enabled);
+    localStorage.setItem("jarvis-therapist-mode", String(enabled));
+  }
+
   async function newSession() {
     const row = await apiFetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "New session" }) }).then(r => r.json());
     setSessions(s => [row, ...s]);
     setSession(row);
     setMessages([]);
+    setChatOpen(false);
     setDrawer(false);
     setSection("COMMAND");
   }
@@ -119,7 +135,7 @@ export default function Index() {
     setMessages(m => [...m, { role: "user", content: question, topic: "" }]);
     setThinking(true);
     try {
-      const response = await apiFetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision, drMode }) });
+      const response = await apiFetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: active.id, question, vision, drMode, therapistMode }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.statusMessage || result.message || "The reasoning service could not complete that request.");
       setMessages(m => [...m, { role: "assistant", content: result.content, topic: result.topic, formula: result.formula }]);
@@ -290,7 +306,7 @@ export default function Index() {
             <>
               <div className="command-grid">
                 <div className="answer-column">
-                  <div className={`answer-card ${thinking ? "thinking" : ""}`}>
+                  {!chatOpen ? <div className={`answer-card ${thinking ? "thinking" : ""}`}>
                     <div className="card-top">
                       <span><i /> {thinking ? "PROCESSING QUERY" : "LATEST RESPONSE"}</span>
                       <span>{latest?.topic || "AWAITING INPUT"}</span>
@@ -305,10 +321,27 @@ export default function Index() {
                       <p className="empty-answer">Awaiting your instruction.<br /><span>My systems are at your disposal.</span></p>
                     )}
                     <div className="card-foot"><span>JARVIS / RESPONSE SYNTHESIS</span><span>EN-GB <Volume2 size={12} /></span></div>
-                  </div>
-                  <div className="suggestions"><span>QUICK INQUIRIES</span>{prompts.map(p => (
+                  </div> : (
+                    <section className="conversation-panel" aria-label="Current conversation">
+                      <header><div><span>CONTINUING SESSION</span><small>{session?.title || "CURRENT SESSION"}</small></div><button onClick={() => setChatOpen(false)}>LATEST RESPONSE <X size={14} /></button></header>
+                      <div className="conversation-thread">
+                        {messages.map((message, index) => (
+                          <article className={`conversation-message ${message.role === "assistant" ? "assistant" : "operator"}`} key={`${index}-${message.role}`}>
+                            <b>{message.role === "assistant" ? "J.A.R.V.I.S." : "YOU"}</b>
+                            <p>{message.content}</p>
+                            {message.formula && <small>{message.formula}</small>}
+                          </article>
+                        ))}
+                        {thinking && <div className="conversation-wait" role="status">J.A.R.V.I.S. is thinking…</div>}
+                        <div ref={chatEndRef} />
+                      </div>
+                      <p className="conversation-hint">Your messages stay together in this session. Send a follow-up below to continue.</p>
+                    </section>
+                  )}
+                  {latest && !chatOpen && <button className="continue-chat-button" onClick={() => setChatOpen(true)}><MessageCircle size={16} /> CONTINUE CHAT <span>{messages.filter(message => message.role === "user").length} MESSAGES</span></button>}
+                  {!chatOpen && <div className="suggestions"><span>QUICK INQUIRIES</span>{prompts.map(p => (
                     <button key={p} onClick={() => void send(p)}>{p}<ChevronRight size={12} /></button>
-                  ))}</div>
+                  ))}</div>}
                 </div>
                 <div className="reactor-column">
                   <div className={`reactor ${thinking ? "spin" : ""}`}>
@@ -328,7 +361,7 @@ export default function Index() {
                   <button className={`vision-button ${vision ? "selected" : ""}`} onClick={() => void capture()}><Eye size={17} /><span>SCREEN VISION</span></button>
                 </div>
                 <div className="input-wrap">
-                  <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={speaking ? "Listening…" : "Transmit a command to the system…"} />
+                  <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={speaking ? "Listening…" : chatOpen ? "Share what’s on your mind or ask a follow-up…" : "Transmit a command to the system…"} />
                   <button onClick={() => void send()} disabled={thinking}><Send size={17} /></button>
                 </div>
                 {voiceStatus && <span className={`voice-status ${speaking || transcribing ? "active" : ""}`} role="status">{voiceStatus}</span>}
@@ -350,10 +383,11 @@ export default function Index() {
                 ["Background HUD", hud, setHud],
                 ["HUD annotations", hudLabels, setHudLabels],
                 ["Spoken responses", speak, setSpeak],
-                ["Dr mode", drMode, updateDrMode]
+                ["Dr mode", drMode, updateDrMode],
+                ["Therapist mode", therapistMode, updateTherapistMode]
               ].map(([title, value, setter]) => (
                 <label className="setting-row" key={title as string}>
-                  <span><b>{title as string}</b><small>{title === "Dr mode" ? "Use clinical terminology and detailed medical explanations" : "Control your command interface behaviour"}</small></span>
+                  <span><b>{title as string}</b><small>{title === "Dr mode" ? "Use clinical terminology and detailed medical explanations" : title === "Therapist mode" ? "Use reflective, evidence-informed mental-health support" : "Control your command interface behaviour"}</small></span>
                   <input type="checkbox" checked={value as boolean} onChange={e => (setter as (v: boolean) => void)(e.target.checked)} />
                 </label>
               ))}

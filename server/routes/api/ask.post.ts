@@ -70,9 +70,10 @@ async function resolveGeminiModels(apiKey: string) {
 }
 
 export default defineHandler(async (event) => {
-  const body = await readBody<{ sessionId?: string; question?: string; drMode?: boolean }>(event);
+  const body = await readBody<{ sessionId?: string; question?: string; drMode?: boolean; therapistMode?: boolean }>(event);
   const question = body?.question?.trim();
   const drMode = body?.drMode === true;
+  const therapistMode = body?.therapistMode === true;
   const userId = event.context.userId as string;
   if (!question || !body?.sessionId) {
     throw createError({ statusCode: 400, statusMessage: "A question and session are required." });
@@ -96,9 +97,14 @@ export default defineHandler(async (event) => {
   contents.push({ role: "user", parts: [{ text: question }] });
 
   const models = (await resolveGeminiModels(GEMINI_API_KEY)).slice(0, 2);
-  const modeInstruction = drMode
+  const medicalModeInstruction = drMode
     ? "Dr mode is enabled. For medical questions, use appropriate clinical terminology and provide a detailed, technically precise explanation as for a medically knowledgeable reader. Define ambiguous terms only when needed. Keep all safety guidance: do not diagnose, prescribe, or give individualized doses; clearly flag emergencies and uncertainty."
     : "Dr mode is off. For medical questions, use plain everyday language, begin with a short simple summary, explain medical words in parentheses, use short sentences, and provide clear practical next steps. Avoid unexplained abbreviations while remaining accurate.";
+  const mentalHealthInstruction = `For mental-health topics, be warm, respectful, and non-judgmental. Listen carefully, reflect the user's feelings without assuming facts, and never diagnose, claim to be a licensed therapist, or imply this conversation replaces professional care. When useful, offer one practical, low-risk, evidence-informed coping strategy and one gentle open-ended question rather than overwhelming the user with a checklist. Encourage qualified professional help for persistent, severe, or complex distress. If the user may harm themselves or someone else, has already acted, or is in immediate danger, respond with empathy and prioritize immediate safety: encourage contacting local emergency services or a crisis line now and reaching a trusted person who can stay with them; ask directly whether they are in immediate danger or have already taken action when appropriate. Do not provide harmful details.`;
+  const therapistModeInstruction = therapistMode
+    ? "Therapist mode is enabled. Use reflective listening, acknowledge emotions, and help the user explore thoughts and coping options collaboratively, as a supportive mental-health conversation. Use accurate psychological concepts where helpful, explain them clearly, and ask at most one focused open question at a time. Do not impersonate a therapist or diagnose."
+    : "Therapist mode is off. Keep mental-health responses supportive and straightforward, using plain, accessible language without unnecessary clinical terminology.";
+  const modeInstruction = [medicalModeInstruction, mentalHealthInstruction, therapistModeInstruction].join("\n\n");
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: `${SYSTEM_INSTRUCTION}\n\n${modeInstruction}` }] },
     contents,

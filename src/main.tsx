@@ -6,6 +6,7 @@ import "./console-polish.css";
 import "./console-controls.css";
 import "./model-lab.css";
 import "./scientific-theme.css";
+import "./conversation-theme.css";
 import "./voice-feedback.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
