@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api-url";
 import { authClient, useAuthSession } from "@/lib/auth-client";
 import ModelViewer from "@/components/ModelViewer";
 import WeatherWidget from "@/components/WeatherWidget";
+import MusicLibrary from "@/components/MusicLibrary";
 
 type Session = { id: string; title: string; topic: string; last_message: string; message_count: number };
 type Message = { role: string; content: string; topic: string; formula?: string };
@@ -56,6 +57,7 @@ export default function Index() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [musicRequest, setMusicRequest] = useState({ query: "", key: 0 });
   const [input, setInput] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -129,6 +131,14 @@ export default function Index() {
 
   async function send(question = input) {
     if (!question.trim()) return;
+    const musicMatch = question.trim().match(/^(?:(?:hey\s+)?jarvis[, ]*)?(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:play|put on|listen to|queue up)\s+(.+)$/i);
+    if (musicMatch) {
+      const title = musicMatch[1].replace(/\s+(?:on|from)\s+youtube[?.!]*$/i, "").trim();
+      setInput("");
+      setMusicRequest(request => ({ query: title, key: request.key + 1 }));
+      setSection("MUSIC");
+      return;
+    }
     let active = session;
     if (!active) {
       active = await apiFetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "New session" }) }).then(r => r.json());
@@ -284,7 +294,7 @@ export default function Index() {
           <div className="brand-icon"><div /></div>
           <div><b>J.A.R.V.I.S.</b><small>LEGALLY DISTINGUISHED INDUSTRIES <i /> AI DIVISION</small></div>
         </div>
-        <nav>{["COMMAND", "WEATHER", "SETTINGS"].map(name => (
+        <nav>{["COMMAND", "WEATHER", "MUSIC", "SETTINGS"].map(name => (
           <button className={section === name ? "active" : ""} onClick={() => setSection(name)} key={name}>{name}</button>
         ))}</nav>
         <div className="top-status"><span className="live-dot" /> SYSTEM ONLINE <button onClick={() => authClient.signOut({})}><Power size={15} /></button></div>
@@ -304,7 +314,7 @@ export default function Index() {
           <div className="panel-heading">
             <div>
               <p>{section} INTERFACE <span>// SECURE CHANNEL</span></p>
-              <h1>{section === "COMMAND" ? `Good evening, ${user.name?.split(" ")[0] || "sir"}.` : section === "WEATHER" ? "Weather." : "Settings."}</h1>
+              <h1>{section === "COMMAND" ? `Good evening, ${user.name?.split(" ")[0] || "sir"}.` : section === "WEATHER" ? "Weather." : section === "MUSIC" ? "Music." : "Settings."}</h1>
             </div>
             <div className="heading-clock"><span>LOCAL TIME</span><b>{new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</b></div>
           </div>
@@ -374,6 +384,8 @@ export default function Index() {
                 <span className="input-hint">{speaking ? "RECORDING · TAP MIC TO TRANSCRIBE" : transcribing ? "LOCAL MODEL · TRANSCRIBING AUDIO" : "ENTER TO TRANSMIT · SHIFT + ENTER FOR NEW LINE"}</span>
               </div>
             </>
+          ) : section === "MUSIC" ? (
+            <MusicLibrary requestQuery={musicRequest} />
           ) : section === "WEATHER" ? (
             <div className="weather-page">
               <div className="weather-header-bar">

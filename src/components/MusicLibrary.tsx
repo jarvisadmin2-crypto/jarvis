@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useState } from "react";
+import { ExternalLink, Music2, Play, Search } from "lucide-react";
+import { apiFetch } from "@/lib/api-url";
+
+type Track = { videoId: string; title: string; channel: string; thumbnail: string };
+
+function extractVideoId(value: string) {
+  const trimmed = value.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.replace(/^www\./, "");
+    if (host === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] ?? null;
+    if (["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) {
+      return url.searchParams.get("v") ?? url.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1] ?? null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export default function MusicLibrary({ requestQuery }: { requestQuery: { query: string; key: number } }) {
+  const [query, setQuery] = useState("");
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [selected, setSelected] = useState<Track | null>(null);
+  const [videoLink, setVideoLink] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const search = useCallback(async (term: string) => {
+    const value = term.trim();
+    if (!value) return;
+    setQuery(value);
+    setLoading(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/api/youtube-search?q=${encodeURIComponent(value)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.statusMessage || "YouTube search failed. Please try again.");
+      setTracks(data);
+      if (!data.length) setError("No playable results found. Try a different search.");
+    } catch (cause) {
+      setTracks([]);
+      setError(cause instanceof Error ? cause.message : "YouTube search failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!requestQuery.query) return;
+    setQuery(requestQuery.query);
+    void search(requestQuery.query);
+  }, [requestQuery.key, requestQuery.query, search]);
+
+  function playLink() {
+    const videoId = extractVideoId(videoLink);
+    if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+      setError("Paste a valid YouTube video, Shorts, or youtu.be link.");
+      return;
+    }
+    setError("");
+    setSelected({ videoId, title: "YouTube video", channel: "YouTube", thumbnail: "" });
+  }
+
+  return (
+    <section className="music-library" aria-label="YouTube music library">
+      <header className="music-heading">
+        <div><span>YOUTUBE / IN-APP PLAYER</span><h2>Song library</h2><p>Search YouTube videos and play an embeddable result here.</p></div>
+        <Music2 size={25} aria-hidden="true" />
+      </header>
+      <form className="music-search" onSubmit={event => { event.preventDefault(); void search(query); }}>
+        <Search size={18} aria-hidden="true" />
+        <input aria-label="Search YouTube songs" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search for a song, artist, or album…" />
+        <button type="submit" disabled={loading || !query.trim()}>{loading ? "SEARCHING" : "SEARCH"}</button>
+      </form>
+      <div className="music-grid">
+        <div className="music-results" aria-live="polite">
+          {loading && <p className="music-feedback" role="status">Searching YouTube…</p>}
+          {!loading && error && <p className="music-feedback music-error" role="status">{error}</p>}
+          {!loading && !error && tracks.length === 0 && <p className="music-feedback">Search for a song, or paste a YouTube link below.</p>}
+          {tracks.map(track => (
+            <button className={`music-result ${selected?.videoId === track.videoId ? "selected" : ""}`} key={track.videoId} onClick={() => setSelected(track)}>
+              {track.thumbnail ? <img src={track.thumbnail} alt="" loading="lazy" /> : <span className="music-result-art"><Music2 size={20} /></span>}
+              <span><b>{track.title}</b><small>{track.channel}</small></span>
+              <Play size={15} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        <div className="music-player-column">
+          <div className="music-player">
+            {selected ? <iframe key={selected.videoId} src={`https://www.youtube-nocookie.com/embed/${selected.videoId}?autoplay=1&rel=0`} title={`YouTube player: ${selected.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div className="music-player-empty"><Music2 size={34} /><span>SELECT A SONG TO PLAY</span></div>}
+          </div>
+          {selected && <div className="music-now-playing"><span><b>{selected.title}</b><small>{selected.channel}</small></span><a href={`https://www.youtube.com/watch?v=${selected.videoId}`} target="_blank" rel="noreferrer">OPEN ON YOUTUBE <ExternalLink size={13} /></a></div>}
+        </div>
+      </div>
+      <form className="music-link-form" onSubmit={event => { event.preventDefault(); playLink(); }}>
+        <label htmlFor="youtube-link">PLAY A VIDEO LINK</label>
+        <div><input id="youtube-link" value={videoLink} onChange={event => setVideoLink(event.target.value)} placeholder="Paste a YouTube video link" /><button type="submit"><Play size={14} /> PLAY HERE</button></div>
+      </form>
+      <p className="music-disclaimer">Playback uses YouTube’s embedded player and is subject to video availability, creator settings, and YouTube’s terms.</p>
+    </section>
+  );
+}

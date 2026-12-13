@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' asset: http://asset.localhost tauri:; connect-src 'self' ipc: http://ipc.localhost https: wss:; img-src 'self' asset: http://asset.localhost blob: data: https:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:;"
+      "csp": "default-src 'self' asset: http://asset.localhost tauri:; connect-src 'self' ipc: http://ipc.localhost https: wss:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; img-src 'self' asset: http://asset.localhost blob: data: https:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:;"
     }
   },
   "bundle": {
