@@ -97,8 +97,8 @@ export default defineHandler(async (event) => {
 
   const models = (await resolveGeminiModels(GEMINI_API_KEY)).slice(0, 2);
   const modeInstruction = drMode
-    ? "Dr mode is enabled. When the question is medical, begin with a short plain-English summary, explain every necessary medical term in everyday words, use short sentences and practical next steps, and avoid unexplained abbreviations. Keep all safety guidance: do not diagnose, prescribe, or give individualized doses; clearly flag emergencies and uncertainty."
-    : "Dr mode is off. Use your normal precise, technical level, while still explaining concepts clearly when helpful.";
+    ? "Dr mode is enabled. For medical questions, use appropriate clinical terminology and provide a detailed, technically precise explanation as for a medically knowledgeable reader. Define ambiguous terms only when needed. Keep all safety guidance: do not diagnose, prescribe, or give individualized doses; clearly flag emergencies and uncertainty."
+    : "Dr mode is off. For medical questions, use plain everyday language, begin with a short simple summary, explain medical words in parentheses, use short sentences, and provide clear practical next steps. Avoid unexplained abbreviations while remaining accurate.";
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: `${SYSTEM_INSTRUCTION}\n\n${modeInstruction}` }] },
     contents,

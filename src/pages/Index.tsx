@@ -353,7 +353,7 @@ export default function Index() {
                 ["Dr mode", drMode, updateDrMode]
               ].map(([title, value, setter]) => (
                 <label className="setting-row" key={title as string}>
-                  <span><b>{title as string}</b><small>{title === "Dr mode" ? "Explain medical terms in clear, everyday language" : "Control your command interface behaviour"}</small></span>
+                  <span><b>{title as string}</b><small>{title === "Dr mode" ? "Use clinical terminology and detailed medical explanations" : "Control your command interface behaviour"}</small></span>
                   <input type="checkbox" checked={value as boolean} onChange={e => (setter as (v: boolean) => void)(e.target.checked)} />
                 </label>
               ))}
