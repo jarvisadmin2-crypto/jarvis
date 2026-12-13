@@ -7,6 +7,13 @@ type Track = { videoId: string; title: string; channel: string; thumbnail: strin
 type PictureWindowApi = { requestWindow(options: { width: number; height: number }): Promise<Window> };
 type WindowWithPictureInPicture = Window & { documentPictureInPicture?: PictureWindowApi };
 
+function decodeHtmlEntities(value: string) {
+  return value
+    .replace(/&quot;/gi, String.fromCharCode(34))
+    .replace(/&apos;|&#0*39;/gi, "'")
+    .replace(/&amp;/gi, "&");
+}
+
 function extractVideoId(value: string) {
   const trimmed = value.trim();
   if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
@@ -46,7 +53,7 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.statusMessage || data?.message || `YouTube search endpoint returned HTTP ${response.status}.`);
       if (!Array.isArray(data)) throw new Error("YouTube search returned an unexpected response.");
-      setTracks(data);
+      setTracks(data.map((track: Track) => ({ ...track, title: decodeHtmlEntities(track.title), channel: decodeHtmlEntities(track.channel) })));
       if (!data.length) setError("No playable results found. Try a different search.");
     } catch (cause) {
       setTracks([]);
@@ -113,7 +120,7 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
       setPictureWindow(popup);
       setOverlayMessage("");
     } catch {
-      setOverlayMessage("The floating player could not open. Try again from the Play overlay button.");
+      setOverlayMessage("The floating player could not open. Try again from the pop-out button.");
     }
   }
 
@@ -165,10 +172,10 @@ export default function MusicLibrary({ requestQuery, compact }: { requestQuery: 
       <p className="music-disclaimer">Playback uses YouTube’s embedded player and is subject to video availability, creator settings, and YouTube’s terms.</p>
       {pictureWindow && selected && createPortal(
         <>
-          <style>{`html,body{width:100%;height:100%;margin:0;background:#07141f;color:#dff7fb;font-family:Arial,sans-serif}body{overflow:hidden}.pip-shell{height:100%;box-sizing:border-box;display:grid;grid-template-columns:148px 58px minmax(0,1fr) 26px;align-items:center;gap:12px;padding:10px 13px;background:radial-gradient(ellipse at 50% 0%,#102b3b,#07141f 75%);border:1px solid #28728a;border-radius:13px}.pip-art{width:148px;height:84px;display:grid;place-items:center;overflow:hidden;border:1px solid #2c6579;border-radius:9px;background:#0b2634;color:#57dff0}.pip-art img{width:100%;height:100%;object-fit:cover}.pip-controls{position:relative;display:grid;place-items:center;width:52px;height:52px;border:1px solid #8df5ff;border-radius:50%;background:radial-gradient(circle,#bbffff,#25c9ea 24%,#07516c 61%,#07141f);color:#e8ffff;box-shadow:0 0 12px #38dbf4,0 0 30px #12a9d477;cursor:pointer;animation:reactor-pulse 1.2s ease-in-out infinite}.pip-info{min-width:0}.pip-kicker{color:#55dff0;font:9px monospace;letter-spacing:1.2px}.pip-title{overflow:hidden;margin-top:6px;font-size:12px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}.pip-channel{overflow:hidden;margin-top:5px;color:#89a7b5;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.pip-close{display:grid;place-items:center;width:25px;height:25px;border:1px solid #31596a;border-radius:50%;background:#0b1c29;color:#adcbd5;cursor:pointer}@keyframes reactor-pulse{50%{transform:scale(1.06);box-shadow:0 0 18px #65f3ff,0 0 39px #12a9d4aa}}`}</style>
+          <style>{`html,body{width:100%;height:100%;margin:0;background:#07141f;color:#dff7fb;font-family:Arial,sans-serif}body{overflow:hidden}.pip-shell{height:100%;box-sizing:border-box;display:grid;grid-template-columns:148px 58px minmax(0,1fr) 26px;align-items:center;gap:12px;padding:10px 13px;background:radial-gradient(ellipse at 50% 0%,#102b3b,#07141f 75%);border:1px solid #28728a;border-radius:13px}.pip-art{width:148px;height:84px;display:grid;place-items:center;overflow:hidden;border:1px solid #2c6579;border-radius:9px;background:#0b2634;color:#57dff0}.pip-art img{width:100%;height:100%;object-fit:cover}.pip-controls{position:relative;display:grid;place-items:center;width:52px;height:52px;border:1px solid #8df5ff;border-radius:50%;background:radial-gradient(circle,#bbffff,#25c9ea 24%,#07516c 61%,#07141f);color:#e8ffff;box-shadow:0 0 12px #38dbf4,0 0 30px #12a9d477;cursor:pointer}.pip-controls.pip-playing{animation:reactor-pulse 1.2s ease-in-out infinite}.pip-info{min-width:0}.pip-kicker{color:#55dff0;font:9px monospace;letter-spacing:1.2px}.pip-title{overflow:hidden;margin-top:6px;font-size:12px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}.pip-channel{overflow:hidden;margin-top:5px;color:#89a7b5;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.pip-close{display:grid;place-items:center;width:25px;height:25px;border:1px solid #31596a;border-radius:50%;background:#0b1c29;color:#adcbd5;cursor:pointer}@keyframes reactor-pulse{50%{transform:scale(1.06);box-shadow:0 0 18px #65f3ff,0 0 39px #12a9d4aa}}`}</style>
           <div className="pip-shell">
             <div className="pip-art">{selected.thumbnail ? <img src={selected.thumbnail} alt="" /> : <Music2 size={30} />}</div>
-            <button className="pip-controls" onClick={togglePlayback} aria-label={playing ? "Pause song" : "Play song"}>{playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
+            <button className={`pip-controls ${playing ? "pip-playing" : ""}`} onClick={togglePlayback} aria-label={playing ? "Pause song" : "Play song"}>{playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
             <div className="pip-info"><div className="pip-kicker">NOW PLAYING · J.A.R.V.I.S.</div><div className="pip-title">{selected.title}</div><div className="pip-channel">{selected.channel}</div></div>
             <button className="pip-close" onClick={() => pictureWindow.close()} aria-label="Close floating player"><X size={15} /></button>
           </div>
