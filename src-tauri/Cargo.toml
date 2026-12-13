@@ -1,6 +1,6 @@
 [package]
 name = "jarvis"
-version = "1.0.0"
+version = "1.2.0"
 description = "J.A.R.V.I.S. standalone application"
 authors = ["Legally Distinguished Industries"]
 edition = "2021"

@@ -22,8 +22,13 @@ pnpm tauri:build:windows
 Outputs:
 
 - `src-tauri/target/x86_64-pc-windows-msvc/release/J.A.R.V.I.S..exe` — portable executable
-- `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/J.A.R.V.I.S._1.0.0_x64-setup.exe` — NSIS setup
-- `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/J.A.R.V.I.S._1.0.0_x64_en-US.msi` — MSI installer
+- `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/J.A.R.V.I.S._1.2.0_x64-setup.exe` — NSIS setup
+- `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/J.A.R.V.I.S._1.2.0_x64_en-US.msi` — MSI installer
+
+The desktop frontend is built with `vite.tauri.config.ts` (frontend-only, no
+Nitro server plugin) via the `build:tauri` script, emitting a static bundle
+into `dist/` that Tauri packages. The web deployment keeps using the main
+`vite.config.ts`.
 
 ## The app still needs the deployed API
 
