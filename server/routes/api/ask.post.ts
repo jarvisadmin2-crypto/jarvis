@@ -64,7 +64,7 @@ export default defineHandler(async (event) => {
   const history = await sql`
     SELECT role, content FROM jarvis_messages
     WHERE session_id = ${body.sessionId} AND user_id = ${userId}
-    ORDER BY created_at DESC LIMIT 20
+    ORDER BY created_at DESC LIMIT 12
   `;
   const contents = history.reverse().map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
@@ -72,13 +72,13 @@ export default defineHandler(async (event) => {
   }));
   contents.push({ role: "user", parts: [{ text: question }] });
 
-  const models = (await resolveGeminiModels(GEMINI_API_KEY)).slice(0, 4);
+  const models = (await resolveGeminiModels(GEMINI_API_KEY)).slice(0, 2);
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
     contents,
     generationConfig: {
-      temperature: 0.45,
-      maxOutputTokens: 1800,
+      temperature: 0.35,
+      maxOutputTokens: 1200,
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",

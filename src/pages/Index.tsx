@@ -291,6 +291,7 @@ export default function Index() {
                       <span><i /> {thinking ? "PROCESSING QUERY" : "LATEST RESPONSE"}</span>
                       <span>{latest?.topic || "AWAITING INPUT"}</span>
                     </div>
+                    {thinking && <div className="response-thinking" role="status"><span /><b>Analysing your request</b><small>Checking context and preparing a concise answer…</small></div>}
                     {latest ? (
                       <>
                         <p className="answer-text">{latest.content}</p>

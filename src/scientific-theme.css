@@ -110,6 +110,27 @@ body { background: var(--science-bg); }
 .answer-card.thinking { border-color: #3b95b1; }
 .answer-card.thinking .card-top i { animation: science-pulse .9s ease-in-out infinite; }
 
+.response-thinking {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 18px 0 8px;
+  color: #d8f3f8;
+  font-size: 12px;
+}
+.response-thinking > span {
+  grid-row: span 2;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #28607a;
+  border-top-color: #63e2f2;
+  border-radius: 50%;
+  animation: science-spin .8s linear infinite;
+}
+.response-thinking b { font-weight: 600; }
+.response-thinking small { color: #83a8b8; font-size: 10px; }
+
 .boot, .gate, .auth-shell {
   background-color: var(--science-bg);
   background-image: radial-gradient(ellipse at 50% 44%, #12344a 0%, #091721 48%, #07111a 82%);
@@ -128,6 +149,8 @@ body { background: var(--science-bg); }
 .model-lab-overlay > footer, .model-lab-card { border-radius: 10px; }
 
 :focus-visible { outline: 2px solid #67e7f4; outline-offset: 3px; }
+
+@keyframes science-spin { to { transform: rotate(360deg); } }
 
 @keyframes science-pulse {
   50% { opacity: .48; filter: drop-shadow(0 0 5px #55dff0); }

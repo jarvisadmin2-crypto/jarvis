@@ -4,4 +4,4 @@
 
 Create a Gemini API key in Google AI Studio and set it as `GEMINI_API_KEY` in the server's private environment configuration. Free-tier model availability and request quotas can change. If the quota is unavailable or exhausted, J.A.R.V.I.S. reports that clearly instead of returning canned prototype answers.
 
-The API key must be configured in the environment running Nitro, not merely in the static frontend or GitHub repository. Conversation history is limited to the latest 20 messages in that session and is sent to Gemini to support follow-up questions.
+The API key must be configured in the environment running Nitro, not merely in the static frontend or GitHub repository. Conversation history is limited to the latest 12 messages in that session and is sent to Gemini to support follow-up questions.
