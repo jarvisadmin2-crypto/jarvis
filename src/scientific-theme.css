@@ -11,9 +11,7 @@
   --science-muted: #89a7b5;
 }
 
-body {
-  background: var(--science-bg);
-}
+body { background: var(--science-bg); }
 
 .jarvis {
   --cyan: var(--science-cyan);
@@ -38,18 +36,9 @@ body {
   backdrop-filter: blur(12px);
 }
 
-.brand-icon {
-  border-radius: 10px;
-  background: #0b2431;
-}
-
-.workspace {
-  max-width: 1680px;
-}
-
-.left-rail, .right-rail {
-  border-color: #1b3545;
-}
+.brand-icon { border-radius: 10px; background: #0b2431; }
+.workspace { max-width: 1680px; }
+.left-rail, .right-rail { border-color: #1b3545; }
 
 .answer-card, .weather-card, .settings-card, .suit-detail {
   border-radius: 12px;
@@ -57,20 +46,14 @@ body {
   box-shadow: 0 16px 48px #02080d66, inset 0 1px #d5f8ff08;
 }
 
-.answer-card:before, .answer-card:after {
-  border-radius: 3px;
-}
+.answer-card:before, .answer-card:after { border-radius: 3px; }
+.formula, .suggestions button, .model-view, .input-dock, .suit-list button,
+.weather-condition-icon, .weather-metrics > div, .forecast-day, .weather-search,
+.weather-matches, .weather-matches button, .weather-card, .weather-header-bar,
+.weather-page .weather-empty { border-radius: 9px; }
 
-.formula, .suggestions button, .model-view, .input-dock,
-.suit-list button, .weather-condition-icon, .weather-metrics > div,
-.forecast-day, .weather-search, .weather-matches, .weather-matches button,
-.weather-card, .weather-header-bar, .weather-page .weather-empty {
-  border-radius: 9px;
-}
-
-.suggestions button:hover, .forecast-day:hover {
-  transform: translateY(-2px);
-}
+.suggestions button, .forecast-day { transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease; }
+.suggestions button:hover, .forecast-day:hover { transform: translateY(-2px); }
 
 .input-dock {
   border-radius: 12px;
@@ -78,87 +61,83 @@ body {
   box-shadow: 0 12px 32px #02080d55;
 }
 
-.voice-button, .vision-button, .input-wrap > button,
-.top-status button, .signout, .text-action, .weather-locate,
-.weather-units, .weather-refresh, .model-actions button,
-.model-lab-overlay button, .model-lab-overlay a, .model-lab-overlay label {
-  border-radius: 8px;
-}
+.voice-button, .vision-button, .input-wrap > button, .top-status button,
+.signout, .text-action, .weather-locate, .weather-units, .weather-refresh,
+.model-actions button, .model-lab-overlay button, .model-lab-overlay a,
+.model-lab-overlay label { border-radius: 8px; }
 
-.weather-page {
-  background: radial-gradient(ellipse at 50% 0%, #10283b 0%, #08141e 72%);
-}
-
-.weather-card {
-  border-color: #285b77;
-  background: linear-gradient(145deg, #0d2030, #091722);
-}
-
-.weather-header-bar {
-  border-radius: 12px;
-  background: #0b1c29;
-}
-
-.weather-card::after {
-  border-radius: 0 0 4px 4px;
-}
-
-.weather-temp-row strong {
-  color: #e9f8ff;
-}
+.weather-page { background: radial-gradient(ellipse at 50% 0%, #10283b 0%, #08141e 72%); }
+.weather-card { border-color: #285b77; background: linear-gradient(145deg, #0d2030, #091722); }
+.weather-header-bar { border-radius: 12px; background: #0b1c29; }
+.weather-card::after { border-radius: 0 0 4px 4px; }
+.weather-temp-row strong { color: #e9f8ff; }
 
 .settings-card {
   border-color: #24475b;
   background: linear-gradient(145deg, #0d1d29, #09151f);
 }
+.setting-row { transition: background-color 160ms ease; }
+.setting-row:hover { background: #102333; }
+.setting-row input:focus-visible { outline-offset: 4px; }
 
-.setting-row {
-  transition: background-color 160ms ease;
+/* Instrument-style readouts and status indicators */
+.heading-clock {
+  padding: 8px 11px;
+  border: 1px solid #24475b;
+  border-radius: 8px;
+  background: #0b1d29;
+}
+.heading-clock b { font-variant-numeric: tabular-nums; }
+
+.telemetry > div {
+  position: relative;
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, #193344 0 1px, transparent 1px 5px), #102332;
+}
+.telemetry > div i {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(90deg, #167d9c, #55dff0);
+  box-shadow: 0 0 10px #38cfe4aa;
 }
 
-.setting-row:hover {
-  background: #102333;
-}
+.service .live-dot { animation: science-pulse 2.8s ease-in-out infinite; }
+.service:nth-of-type(2) .live-dot { animation-delay: .35s; }
+.service:nth-of-type(3) .live-dot { animation-delay: .7s; }
+.service:nth-of-type(4) .live-dot { animation-delay: 1.05s; }
+
+.model-view { border-color: #24475b; }
+.answer-card.thinking { border-color: #3b95b1; }
+.answer-card.thinking .card-top i { animation: science-pulse .9s ease-in-out infinite; }
 
 .boot, .gate, .auth-shell {
   background-color: var(--science-bg);
   background-image: radial-gradient(ellipse at 50% 44%, #12344a 0%, #091721 48%, #07111a 82%);
 }
-
 .auth-card {
   border-radius: 18px;
   border-color: #2a5268;
   background: linear-gradient(145deg, #102231f5, #0a1722f5);
   box-shadow: 0 30px 110px #0009, 0 0 70px #0b4b6718, inset 0 1px #d5f8ff0b;
 }
+.auth-card input { border-radius: 9px; background: #081722; }
+.auth-card form > button, .gate-actions > a, .gate > a { border-radius: 9px; }
 
-.auth-card input {
-  border-radius: 9px;
-  background: #081722;
+.voice-profile-toggle, .voice-profile-panel, .voice-profile-panel button,
+.voice-profile-panel select, .model-lab-overlay, .model-lab-overlay > header,
+.model-lab-overlay > footer, .model-lab-card { border-radius: 10px; }
+
+:focus-visible { outline: 2px solid #67e7f4; outline-offset: 3px; }
+
+@keyframes science-pulse {
+  50% { opacity: .48; filter: drop-shadow(0 0 5px #55dff0); }
 }
 
-.auth-card form > button, .gate-actions > a, .gate > a {
-  border-radius: 9px;
-}
-
-.voice-profile-toggle, .voice-profile-panel,
-.voice-profile-panel button, .voice-profile-panel select,
-.model-lab-overlay, .model-lab-overlay > header,
-.model-lab-overlay > footer, .model-lab-card {
-  border-radius: 10px;
-}
-
-:focus-visible {
-  outline: 2px solid #67e7f4;
-  outline-offset: 3px;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 
 @media (max-width: 760px) {
-  .jarvis:before {
-    background-size: 28px 28px;
-  }
-
-  .auth-card {
-    border-radius: 15px;
-  }
+  .jarvis:before { background-size: 28px 28px; }
+  .auth-card { border-radius: 15px; }
 }
