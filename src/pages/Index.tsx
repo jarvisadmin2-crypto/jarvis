@@ -318,7 +318,8 @@ export default function Index() {
             </div>
             <div className="heading-clock"><span>LOCAL TIME</span><b>{new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</b></div>
           </div>
-          {section === "COMMAND" ? (
+          <MusicLibrary requestQuery={musicRequest} compact={section !== "MUSIC"} />
+          {section === "MUSIC" ? null : section === "COMMAND" ? (
             <>
               <div className="command-grid">
                 <div className="answer-column">
@@ -384,8 +385,6 @@ export default function Index() {
                 <span className="input-hint">{speaking ? "RECORDING · TAP MIC TO TRANSCRIBE" : transcribing ? "LOCAL MODEL · TRANSCRIBING AUDIO" : "ENTER TO TRANSMIT · SHIFT + ENTER FOR NEW LINE"}</span>
               </div>
             </>
-          ) : section === "MUSIC" ? (
-            <MusicLibrary requestQuery={musicRequest} />
           ) : section === "WEATHER" ? (
             <div className="weather-page">
               <div className="weather-header-bar">

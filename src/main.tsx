@@ -8,6 +8,7 @@ import "./model-lab.css";
 import "./scientific-theme.css";
 import "./conversation-theme.css";
 import "./music-library.css";
+import "./music-player.css";
 import "./voice-feedback.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
